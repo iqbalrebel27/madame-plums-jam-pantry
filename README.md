@@ -1,8 +1,8 @@
 # 🍑 MADAME PLUM'S JAM PANTRY
 
-![make.fun](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)
-![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/iqbalrebel27/madame-plums-jam-pantry/rank.svg)
-![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/iqbalrebel27/madame-plums-jam-pantry/reward.svg)
+[![make.fun · best-escape-room-game-20261221-1600](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=madame-plums-jam-pantry)
+[![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/iqbalrebel27/madame-plums-jam-pantry/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=madame-plums-jam-pantry)
+[![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/iqbalrebel27/madame-plums-jam-pantry/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=madame-plums-jam-pantry)
 
 **Stir the jam, bake the loaf, keypad the door: 1 sunny room, 3 chained
 locks, 15 hotspots, 5 inventory finds.**
