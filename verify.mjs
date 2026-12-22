@@ -27,7 +27,7 @@ check('35 hotspots / 6 items / 4 locks / 2 rooms / 6 jars / 6 hexes / 6 paw prin
   S.HOTSPOTS.length + ' hotspots, ' + S.ITEMS.length + ' items, ' + S.JARS.length
     + ' jars, ' + S.HEXES.length + ' hexes, ' + S.PAWS.length + ' paws');
 check('hotspot ids unique', new Set(S.HOTSPOTS.map(h => h.id)).size === 35);
-check('every morning is new: 200 sampled mornings, valid + varied recipe/temp/hex/code', (() => {
+check('every morning is new: 200 sampled mornings, valid + varied recipe/temp/hex-notch/code', (() => {
   const seen = new Set(); let ok = true;
   for (let i = 0; i < 200; i++) {
     const m = S.freshMorning();
@@ -35,8 +35,11 @@ check('every morning is new: 200 sampled mornings, valid + varied recipe/temp/he
       && m.recipe.every(id => S.JARS.some(j => j.id === id))
       && m.honeyOrder.length === 3 && new Set(m.honeyOrder).size === 3
       && m.honeyOrder.every(id => S.HEXES.some(h => h.id === id))
+      && S.HEXES.every(hx => Number.isInteger(m.hexTarget[hx.id]) && m.hexTarget[hx.id] >= 0 && m.hexTarget[hx.id] < 6
+        && Number.isInteger(m.hexRot[hx.id]) && m.hexRot[hx.id] >= 0 && m.hexRot[hx.id] < 6)
+      && m.honeyOrder.every(id => m.hexRot[id] !== m.hexTarget[id])
       && S.BAKE_TEMPS.includes(m.bakeTemp) && /^[0-9]{4}$/.test(m.doorCode);
-    seen.add(m.recipe.join(',') + '|' + m.bakeTemp + '|' + m.honeyOrder.join(',') + '|' + m.doorCode);
+    seen.add(m.recipe.join(',') + '|' + m.bakeTemp + '|' + m.honeyOrder.map(id => id + m.hexTarget[id]).join(',') + '|' + m.doorCode);
   }
   return ok && seen.size > 190;
 })());
@@ -53,7 +56,7 @@ check('quest text follows state (incl. larder + combine stages)', (() => {
   s.codeAccepted = true; const q6 = S.questFor(s);
   s.won = true; const q7 = S.questFor(s);
   return [q1, q2, q3, q4, q5, q6, q7].every((q, i, a) => a.indexOf(q) === i)
-    && q3.includes('Larder') && q4.includes('COMBINE');
+    && q3.includes('Rotate') && q4.includes('COMBINE');
 })());
 check('stars: clean=3, hint=2, hint+mistakes=1, 6 paws forgive the hint', (() => {
   const s = S.newState(); s.seconds = 120;
@@ -68,28 +71,41 @@ check('stars: clean=3, hint=2, hint+mistakes=1, 6 paws forgive the hint', (() =>
   const s = S.newState();
   s.recipe = ['fig', 'lemon', 'pear']; s.bakeTemp = 200; s.doorCode = '8316';
   s.honeyOrder = ['moon', 'bee', 'sun'];
+  s.hexTarget = { bee: 2, flower: 0, clover: 0, sun: 5, berry: 0, moon: 3 };
+  s.hexRot = { bee: 0, flower: 0, clover: 0, sun: 3, berry: 0, moon: 1 };
+  s.hexLocked = []; s.hexProgress = 0;
   // Branch first: larder + LOCK 3 before LOCK 1/2 (non-linear).
   P.act(s, 'larder-door');
   check('larder branch opens before LOCK 1', s.view === 'larder' && !s.locks[0]);
-  P.act(s, 'hex-flower');
-  check('wrong hex = mistake + reset', s.mistakes === 1 && s.hexProgress === 0);
+  const decoyEv = P.act(s, 'hex-flower');
+  check('decoy hex spins freely, no mistake, no lock',
+    s.mistakes === 0 && s.hexRot.flower === 1 && s.hexLocked.length === 0 && !!decoyEv.msg);
+  P.act(s, 'hex-moon');
+  check('chalk hex rotates 60° per click, not yet on notch',
+    s.hexRot.moon === 2 && s.hexLocked.length === 0 && !s.locks[2]);
   P.act(s, 'chalkboard'); P.act(s, 'cheese'); P.act(s, 'barrel'); P.act(s, 'lantern');
   check('chalkboard/cheese/barrel/lantern respond, lantern lit', s.lanternLit === true);
   P.act(s, 'paw-crate');
-  for (const hx of s.honeyOrder) P.act(s, 'hex-' + hx);
+  for (const hx of s.honeyOrder) {
+    const clicks = (s.hexTarget[hx] - s.hexRot[hx] + 6) % 6;
+    for (let i = 0; i < clicks; i++) P.act(s, 'hex-' + hx);
+  }
+  check('all 3 chalk hexes locked on their notches', s.hexLocked.length === 3 && s.hexProgress === 3);
+  P.act(s, 'hex-bee');
+  check('locked hex stays locked (no rotating away)', s.hexRot.bee === s.hexTarget.bee);
   check('LOCK 3 opens first: honey jar, still no mitt/loaf',
     s.locks[2] && S.has(s, 'honey') && !s.locks[0] && !s.locks[1]);
   P.act(s, 'back');
   check('back to pantry', s.view === 'pantry');
   P.act(s, 'jar-plum');
-  check('wrong jar = mistake + reset', s.mistakes === 2 && s.jarProgress === 0);
+  check('wrong jar = mistake + reset', s.mistakes === 1 && s.jarProgress === 0);
   P.act(s, 'rug'); P.act(s, 'flour');
   check('spoon + treat found', S.has(s, 'spoon') && S.has(s, 'treat'));
   P.act(s, 'cat');
   check('treat traded to Biscuit', !S.has(s, 'treat'));
   P.act(s, 'paw-rug'); P.act(s, 'paw-rug'); P.act(s, 'window'); P.act(s, 'teapot');
   check('paws collected once per room, window opens, tea forgives one mistake',
-    s.paws.length === 2 && s.windowOpen === true && s.mistakes === 1 && s.teaDrunk === true);
+    s.paws.length === 2 && s.windowOpen === true && s.mistakes === 0 && s.teaDrunk === true);
   P.act(s, 'jar-fig'); P.act(s, 'jar-lemon');
   const ev = P.act(s, 'jar-pear');
   check('LOCK 1 opens: mitt + brass key',
@@ -112,7 +128,7 @@ check('stars: clean=3, hint=2, hint+mistakes=1, 6 paws forgive the hint', (() =>
     s.combined && s.loafInspected && !S.has(s, 'honey') && combEv.overlay === 'loaf');
   let buf = '';
   for (const d of '1234') buf = P.keypadDigit(s, buf, d).buf;
-  check('wrong code clears + mistake', buf === '' && !s.codeAccepted && s.mistakes === 2);
+  check('wrong code clears + mistake', buf === '' && !s.codeAccepted && s.mistakes === 1);
   for (const d of s.doorCode) buf = P.keypadDigit(s, buf, d).buf;
   check('crust code accepted', s.codeAccepted);
   P.act(s, 'door');
@@ -177,15 +193,20 @@ if (executablePath && puppeteer) {
   let c0 = await center('larder-door'); await clickCanvas(c0.x, c0.y);
   let stB = await state();
   check('browser: larder door opens second room', stB.view === 'larder' && !stB.locks[0]);
-  const wrongHex = ['bee','flower','clover','sun','berry','moon'].find(hx => hx !== st0.honeyOrder[0]);
-  c0 = await center('hex-' + wrongHex); await clickCanvas(c0.x, c0.y);
+  const decoyHex = ['bee','flower','clover','sun','berry','moon'].find(hx => !st0.honeyOrder.includes(hx));
+  c0 = await center('hex-' + decoyHex); await clickCanvas(c0.x, c0.y);
+  stB = await state();
+  check('browser: decoy hex rotates, no mistake, LOCK 3 still shut',
+    stB.hexRot[decoyHex] === (st0.hexRot[decoyHex] + 1) % 6 && stB.mistakes === 0 && !stB.locks[2]);
   c0 = await center('paw-crate'); await clickCanvas(c0.x, c0.y);
   c0 = await center('chalkboard'); await clickCanvas(c0.x, c0.y);
   for (const hx of st0.honeyOrder) {
-    c0 = await center('hex-' + hx); await clickCanvas(c0.x, c0.y);
+    const clicks = (st0.hexTarget[hx] - st0.hexRot[hx] + 6) % 6;
+    c0 = await center('hex-' + hx);
+    for (let i = 0; i < clicks; i++) await clickCanvas(c0.x, c0.y);
   }
   stB = await state();
-  check('browser: LOCK 3 honeycomb via real hex clicks (order ' + st0.honeyOrder.join('>') + ')',
+  check('browser: LOCK 3 via real hex ROTATION clicks to chalkboard notches (' + st0.honeyOrder.join(',') + ')',
     stB.locks[2] && stB.inventory.includes('honey') && !stB.locks[0] && !stB.locks[1],
     'inventory=' + stB.inventory.join(','));
   c0 = await center('back'); await clickCanvas(c0.x, c0.y);
@@ -204,7 +225,7 @@ if (executablePath && puppeteer) {
   let st = await state();
   check('browser: LOCK 1 via real jar clicks (recipe ' + st0.recipe.join('>') + '), paws + tea worked',
     st.locks[0] && st.inventory.includes('mitt') && st.inventory.includes('key')
-    && st.mistakes === 1 && st.paws.length === 2 && st.teaDrunk === true,
+    && st.mistakes === 0 && st.paws.length === 2 && st.teaDrunk === true,
     'inventory=' + st.inventory.join(','));
   // Drag the dial to 120, then click-step to the card temperature.
   {

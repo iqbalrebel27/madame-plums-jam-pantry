@@ -1,7 +1,9 @@
 // MADAME PLUM'S JAM PANTRY — puzzle logic (pure-ish: state in, events out).
 // 2 rooms, 4 locks, one branch: the larder is open all morning, so
-// LOCK 3 (honeycomb hexes -> honey jar) can be cracked before LOCK 1
-// (jam-jar order -> mitt + brass key) and LOCK 2 (oven dial -> loaf).
+// LOCK 3 (honeycomb ROTATION: click hexes to turn them 60° until each
+// gold notch matches the chalkboard -> honey jar) can be cracked
+// before LOCK 1 (tap jam jars in recipe order -> mitt + brass key)
+// and LOCK 2 (oven dial -> loaf). Three different mechanics.
 // Combine honey + loaf in the tray to glaze the crust code open, then
 // LOCK 4: keypad code + brass key -> door. Side finds: spoon, treat,
 // teapot (forgives a mistake), window bird, cheese, barrels, lantern,
@@ -30,8 +32,9 @@
         s.view = 'pantry';
         return { sfx: 'clunk', msg: 'Back in the sunny pantry. Biscuit trots after you.' };
       case 'chalkboard':
-        return { sfx: 'click', pulse: 'hex-' + S.honeyOf(s)[s.hexProgress],
-                 msg: 'Chalked in Madame’s hand: tap ' + S.honeyNames(s) + '.' };
+        return { sfx: 'click', pulse: 'hex-' + S.nextHex(s),
+                 msg: 'Chalked in Madame’s hand: rotate ' + S.honeyNames(s) +
+                      ' until each gold notch matches its picture.' };
       case 'cheese':
         return { sfx: 'pop', msg: 'A wheel of plum-rind cheese. Biscuit pretends not to care. Hint: ' + S.hintTextFor(s) };
       case 'barrel':
@@ -78,23 +81,40 @@
     return { sfx: 'wrong', msg: 'Thunk. Wrong jar — the cupboard resets. Check the recipe card.' };
   }
 
-  // LOCK 3: honeycomb hexes in the chalkboard order -> honey jar.
+  // LOCK 3: ROTATION pattern-matching (not tap-order). Clicking a hex
+  // turns it 60° clockwise; a chalk hex locks with a click when its
+  // gold notch reaches the angle pictured on the chalkboard. All 3
+  // chalk hexes locked -> honey jar. Decoy hexes spin freely.
   function hex(s, id) {
     if (s.locks[2]) return { msg: 'The honeycomb cabinet stands open, sweet and empty.', sfx: 'click' };
-    var want = S.honeyOf(s)[s.hexProgress];
-    if (id === want) {
-      s.hexProgress++;
-      if (s.hexProgress >= S.honeyOf(s).length) {
+    if (!s.hexRot) s.hexRot = {};
+    if (!s.hexLocked) s.hexLocked = [];
+    if (S.hexIsLocked(s, id))
+      return { sfx: 'click', msg: 'The ' + id + ' hex sits locked on its notch. (' +
+               s.hexLocked.length + '/3)' };
+    s.hexRot[id] = (S.hexRotOf(s, id) + 1) % 6;
+    var isChalk = S.honeyOf(s).indexOf(id) >= 0;
+    if (!isChalk)
+      return { sfx: 'dial', hexSpin: id,
+               msg: 'The ' + id + ' hex spins freely — the chalkboard only names ' +
+                    S.honeyNames(s) + '.' };
+    if (s.hexRot[id] === S.hexTargetOf(s, id)) {
+      s.hexLocked.push(id);
+      s.hexProgress = s.hexLocked.length;
+      if (s.hexLocked.length >= S.honeyOf(s).length) {
         s.locks[2] = true; if (s.catSpot < 3) s.catSpot = 3;
         S.give(s, 'honey');
-        return { sfx: 'clunk', sparkle: true,
-                 msg: 'Buzz-click! The honeycomb swings open: a jar of Madame’s honey!' };
+        return { sfx: 'clunk', sparkle: true, hexSpin: id,
+                 msg: 'Buzz-click! All three notches match — the honeycomb swings open: Madame’s honey!' };
       }
-      return { sfx: 'jar', jar: 'berry',
-               msg: '♪ ' + id + '… (' + s.hexProgress + '/3) The comb hums with bees.' };
+      return { sfx: 'jar', jar: 'berry', hexSpin: id,
+               msg: 'Click! The ' + id + ' notch matches the chalkboard. (' +
+                    s.hexLocked.length + '/3)' };
     }
-    s.mistakes++; s.hexProgress = 0;
-    return { sfx: 'wrong', msg: 'Bzzzt. Wrong hex — the comb resets. Read the chalkboard.' };
+    var away = (S.hexTargetOf(s, id) - s.hexRot[id] + 6) % 6;
+    return { sfx: 'dial', hexSpin: id,
+             msg: 'The ' + id + ' hex turns… its gold notch is ' + away +
+                  (away === 1 ? ' click' : ' clicks') + ' from the chalkboard picture.' };
   }
 
   function dial(s, dir) {

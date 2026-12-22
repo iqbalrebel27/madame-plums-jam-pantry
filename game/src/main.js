@@ -8,14 +8,14 @@
   var shot = parseInt(params.get('shot') || '0', 10);
   var fresh = params.has('fresh') || shot > 0;
 
-  var SAVE_KEY = 'madame-plums-jam-pantry-v2';
+  var SAVE_KEY = 'madame-plums-jam-pantry-v3'; // v3: hex rotation state
   var BEST_KEY = 'madame-plums-jam-pantry-best';
 
   var s = S.newState();
   var ui = {
     hoverId: null, focusId: null, overlay: null, keypadBuf: '',
     toast: '', toastUntil: 0, pulseId: null, pulseUntil: 0,
-    jarWiggle: null, hoverBtn: null, muted: false, best: null, selectedItem: null
+    jarWiggle: null, hexSpin: null, hoverBtn: null, muted: false, best: null, selectedItem: null
   };
   try { ui.best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); } catch (e) { ui.best = null; }
   if (!fresh) {
@@ -54,6 +54,7 @@
     if (ev.sparkle) A.sfx.sparkle();
     if (ev.overlay) { ui.overlay = ev.overlay; if (ev.overlay === 'keypad') ui.keypadBuf = ''; }
     if (ev.pulse) { ui.pulseId = ev.pulse; ui.pulseUntil = now() + 2.6; }
+    if (ev.hexSpin) ui.hexSpin = { id: ev.hexSpin, t0: now() };
     if (ev.msg) toast(ev.msg);
     if (ev.win) onWin();
     save();
@@ -284,6 +285,11 @@
     s = S.newState();
     s.recipe = ['plum', 'apricot', 'berry']; s.bakeTemp = 180; s.doorCode = '4729';
     s.honeyOrder = ['bee', 'flower', 'clover'];
+    // staged rotation puzzle: bee locked on its notch, flower + clover
+    // visibly turned away from their chalkboard pictures
+    s.hexTarget = { bee: 0, flower: 2, clover: 4, sun: 1, berry: 3, moon: 5 };
+    s.hexRot = { bee: 0, flower: 5, clover: 1, sun: 3, berry: 0, moon: 2 };
+    s.hexLocked = ['bee']; s.hexProgress = 1;
     s.started = true;
     fixedT = 12.4;
     ui.best = null; // staged shots show the counts line, not a verify-run best
@@ -305,7 +311,9 @@
     }
     if (n === 3) { // honey + loaf combined: glazed crust code, gingham overlay
       s.locks[1] = true; s.locks[2] = true; s.ovenOpen = true; s.catSpot = 3;
-      s.hexProgress = 3; s.combined = true;
+      s.hexProgress = 3; s.hexLocked = ['bee', 'flower', 'clover'];
+      s.hexRot = { bee: 0, flower: 2, clover: 4, sun: 3, berry: 0, moon: 2 };
+      s.combined = true;
       s.inventory = ['spoon', 'mitt', 'key', 'loaf'];
       s.loafInspected = true; s.dial = 180; s.seconds = 186; s.windowOpen = true;
       s.paws = ['paw-sill', 'paw-poster', 'paw-rug', 'paw-crate', 'paw-door'];
@@ -313,7 +321,9 @@
     }
     if (n === 4) { // door open, confetti, 3 stars, 4-lock recap
       s.locks = [true, true, true, true]; s.ovenOpen = true; s.catSpot = 4;
-      s.hexProgress = 3; s.combined = true;
+      s.hexProgress = 3; s.hexLocked = ['bee', 'flower', 'clover'];
+      s.hexRot = { bee: 0, flower: 2, clover: 4, sun: 3, berry: 0, moon: 2 };
+      s.combined = true;
       s.inventory = ['spoon', 'mitt', 'key', 'loaf'];
       s.loafInspected = true; s.codeAccepted = true; s.dial = 180;
       s.windowOpen = true; s.paws = S.PAWS.map(function (p) { return p.id; });

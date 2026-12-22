@@ -296,35 +296,54 @@
   }
 
   // ---------- room pieces ----------
+  // low-contrast wood grain: texture without clutter
+  function woodGrain(c, x, y, w, h, vertical) {
+    c.save(); rr(c, x, y, w, h, 6); c.clip();
+    c.strokeStyle = 'rgba(109,63,29,.28)'; c.lineWidth = 1.8;
+    var n = Math.floor((vertical ? w : h) / 16);
+    for (var i = 1; i <= n; i++) {
+      var o = i * 16 + ((i * 37) % 7) - 3;
+      c.beginPath();
+      if (vertical) {
+        c.moveTo(x + o, y);
+        c.bezierCurveTo(x + o + 4, y + h * 0.33, x + o - 4, y + h * 0.66, x + o, y + h);
+      } else {
+        c.moveTo(x, y + o);
+        c.bezierCurveTo(x + w * 0.33, y + o + 3, x + w * 0.66, y + o - 3, x + w, y + o);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+
   function drawRoom(c, s, t) {
-    // wall + floor
-    c.fillStyle = grad(c, 0, 60, 0, 368, [[0, '#fff3d9'], [1, '#ffdcab']]);
+    // wall: cream with soft vertical wallpaper stripes + tiny plum dots
+    c.fillStyle = grad(c, 0, 60, 0, 368, [[0, '#fff6e0'], [1, '#ffdfae']]);
     c.fillRect(0, 60, 1280, 308);
-    c.fillStyle = 'rgba(232,182,76,.16)';
-    for (var dx = 24; dx < 1280; dx += 48)
-      for (var dy = 84; dy < 360; dy += 48) { circ(c, dx + ((dy / 48) % 2) * 24, dy, 3.5); c.fill(); }
-    c.fillStyle = '#f7c873'; c.fillRect(0, 344, 1280, 24);            // wainscot
+    c.fillStyle = 'rgba(232,182,76,.13)';
+    for (var sx = 0; sx < 1280; sx += 64) c.fillRect(sx, 60, 30, 308);
+    c.fillStyle = 'rgba(194,24,71,.10)';
+    for (var dx = 32; dx < 1280; dx += 64)
+      for (var dy = 96; dy < 340; dy += 64) { circ(c, dx, dy, 3); c.fill(); }
+    // wainscot with inset panels
+    c.fillStyle = '#f7c873'; c.fillRect(0, 344, 1280, 24);
     c.fillStyle = OUT; c.fillRect(0, 342, 1280, 3); c.fillRect(0, 366, 1280, 4);
+    c.strokeStyle = 'rgba(109,63,29,.45)'; c.lineWidth = 2;
+    for (var px = 18; px < 1240; px += 106) { rr(c, px, 349, 88, 14, 4); c.stroke(); }
+    // floor planks with grain + knots
     c.fillStyle = grad(c, 0, 368, 0, 420, [[0, '#d99a58'], [1, '#b97a3e']]);
     c.fillRect(0, 368, 1280, 52);
-    c.strokeStyle = 'rgba(109,63,29,.5)'; c.lineWidth = 2;
+    woodGrain(c, 0, 368, 1280, 52, false);
+    c.strokeStyle = 'rgba(109,63,29,.55)'; c.lineWidth = 2;
     for (var fx = 60; fx < 1280; fx += 120) {
       c.beginPath(); c.moveTo(fx, 370); c.lineTo(fx - 26, 420); c.stroke();
     }
     c.beginPath(); c.moveTo(0, 394); c.lineTo(1280, 394); c.stroke();
-
-    // bunting
-    c.beginPath(); c.moveTo(206, 68);
-    c.quadraticCurveTo(640, 112, 1012, 68);
-    c.strokeStyle = 'rgba(109,63,29,.65)'; c.lineWidth = 2.5; c.stroke();
-    var flagCols = ['#c21847', '#f28c28', '#f2c531', '#5d9c46', '#7b2d8b'];
-    for (var i = 0; i < 17; i++) {
-      var u = (i + 0.5) / 17, bx = 206 + u * 806;
-      var by = 68 + Math.sin(u * Math.PI) * 30;
-      c.beginPath(); c.moveTo(bx - 15, by); c.lineTo(bx + 15, by); c.lineTo(bx, by + 26);
-      c.closePath(); c.fillStyle = flagCols[i % 5]; c.fill();
-      c.lineWidth = 2; c.strokeStyle = OUT; c.stroke();
-    }
+    c.strokeStyle = 'rgba(109,63,29,.5)';
+    [[210, 382], [560, 408], [880, 384], [1180, 406]].forEach(function (k) {
+      ell(c, k[0], k[1], 9, 4.5); c.stroke();
+      ell(c, k[0], k[1], 4, 2); c.stroke();
+    });
   }
 
   function drawWindow(c, t, s) {
@@ -411,53 +430,55 @@
   }
 
   function drawPoster(c, s) {
+    // recipe card: one big readable clue (title, 3 fruits, temperature)
     rr(c, 238, 76, 232, 128, 8); fillStroke(c, '#fffaf0', 4);
     rr(c, 246, 84, 216, 112, 6); c.lineWidth = 2; c.strokeStyle = '#e8b64c'; c.stroke();
-    drawMadame(c, 288, 138, 34);
-    text(c, 'Madame Plum’s', 392, 102, '700 19px ' + SERIF, PLUM);
-    text(c, 'JAM BREAD', 392, 124, '800 21px ' + SERIF, '#c21847');
+    drawMadame(c, 284, 142, 32);
+    text(c, 'Madame Plum’s', 394, 100, '700 20px ' + SERIF, PLUM);
+    text(c, 'JAM BREAD', 394, 124, '800 25px ' + SERIF, '#c21847');
     var seq = S.recipeOf(s);
     seq.forEach(function (f, i) {
-      var fx = 352 + i * 44;
-      circ(c, fx, 148, 24); fillStroke(c, '#fff', 2.5);
-      drawFruit(c, f, fx, 146, 20);
-      text(c, f.toUpperCase(), fx, 182, '800 10.5px ' + SANS, PLUM);
-      if (i < 2) text(c, '→', fx + 22, 148, '800 17px ' + SANS, OUT);
+      var fx = 350 + i * 46;
+      circ(c, fx, 156, 25); fillStroke(c, '#fff', 2.5);
+      drawFruit(c, f, fx, 154, 21);
+      text(c, f.toUpperCase(), fx, 192, '800 11.5px ' + SANS, PLUM);
+      if (i < 2) text(c, '→', fx + 23, 156, '800 18px ' + SANS, OUT);
     });
-    pill(c, 336, 188, 112, 18, '#ffe9a8');
-    text(c, 'bake at ' + S.tempOf(s) + '°', 392, 198, '800 13.5px ' + SANS, '#7a4413');
-    // sign + utensils right of poster
-    rr(c, 486, 84, 204, 40, 8); fillStroke(c, grad(c, 0, 84, 0, 124, [[0, '#a86a34'], [1, '#8a5527']]), 3);
-    text(c, 'SMALL BATCH · EST. 1962', 588, 104, '800 16px ' + SERIF, '#ffe9c9');
-    c.strokeStyle = 'rgba(109,63,29,.8)'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(500, 140); c.lineTo(676, 140); c.stroke();
-    // ladle, whisk, spatula, herb bundle
-    c.save(); c.translate(524, 140);
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 44); c.lineWidth = 5; c.strokeStyle = '#9fb2c4'; c.stroke();
-    ell(c, 0, 56, 15, 12); fillStroke(c, '#c3d2e0', 2.5);
-    ell(c, 0, 53, 10, 7); c.fillStyle = '#7b2d8b'; c.fill();
-    c.restore();
-    c.save(); c.translate(580, 140);
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 26); c.lineWidth = 6; c.strokeStyle = '#a86a34'; c.stroke();
-    c.strokeStyle = '#9fb2c4'; c.lineWidth = 2.5;
-    [-14, -7, 0, 7, 14].forEach(function (o) {
-      c.beginPath(); c.moveTo(0, 26); c.quadraticCurveTo(o * 1.6, 52, o * 0.4, 72); c.stroke();
-    });
-    c.restore();
-    c.save(); c.translate(636, 140);
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 34); c.lineWidth = 6; c.strokeStyle = '#a86a34'; c.stroke();
-    rr(c, -14, 34, 28, 38, 8); fillStroke(c, '#e85d4a', 2.5);
-    c.restore();
-    c.save(); c.translate(662, 140);
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 16); c.lineWidth = 3; c.strokeStyle = '#8a5527'; c.stroke();
-    leaf(c, -3, 20, 18, 2.2); leaf(c, 3, 24, 20, 1.2); leaf(c, 0, 34, 16, 1.7);
-    c.restore();
+    // one calm focal object right of the card: the pantry clock,
+    // hands creeping with your escape time (breathing room, no clutter)
+    var cx = 588, cy = 134;
+    circ(c, cx, cy + 4, 58); c.fillStyle = 'rgba(109,63,29,.18)'; c.fill();
+    circ(c, cx, cy, 58); fillStroke(c, grad(c, cx - 58, cy - 58, cx + 58, cy + 58,
+      [[0, '#a86a34'], [1, '#7d4c20']]), 3.5);
+    circ(c, cx, cy, 48); fillStroke(c, '#fffaf0', 2.5);
+    for (var hI = 0; hI < 12; hI++) {
+      var ha = hI * Math.PI / 6, big = hI % 3 === 0;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(ha) * (big ? 36 : 41), cy + Math.sin(ha) * (big ? 36 : 41));
+      c.lineTo(cx + Math.cos(ha) * 45, cy + Math.sin(ha) * 45);
+      c.lineWidth = big ? 4 : 2.5; c.strokeStyle = PLUM; c.stroke();
+    }
+    drawFruit(c, 'plum', cx, cy + 26, 11);
+    var mins = 55 + s.seconds / 60, hrs = 11 + mins / 60;
+    c.lineCap = 'round';
+    c.beginPath(); c.moveTo(cx, cy);
+    c.lineTo(cx + Math.cos((hrs % 12) / 12 * Math.PI * 2 - Math.PI / 2) * 26,
+             cy + Math.sin((hrs % 12) / 12 * Math.PI * 2 - Math.PI / 2) * 26);
+    c.lineWidth = 6; c.strokeStyle = '#4a2a10'; c.stroke();
+    c.beginPath(); c.moveTo(cx, cy);
+    c.lineTo(cx + Math.cos((mins % 60) / 60 * Math.PI * 2 - Math.PI / 2) * 38,
+             cy + Math.sin((mins % 60) / 60 * Math.PI * 2 - Math.PI / 2) * 38);
+    c.lineWidth = 4; c.strokeStyle = '#c21847'; c.stroke();
+    circ(c, cx, cy, 5); fillStroke(c, '#e8b64c', 2);
+    pill(c, 522, 196, 132, 24, '#ffe9a8');
+    text(c, 'bake at ' + S.tempOf(s) + '°', 588, 209, '800 15px ' + SANS, '#7a4413');
   }
 
   function drawShelfCupboard(c, s, t, ui) {
     // cupboard body
     rr(c, 238, 330, 452, 90, 8);
     fillStroke(c, grad(c, 0, 330, 0, 420, [[0, '#b97a3e'], [1, '#96602a']]), 3.5);
+    woodGrain(c, 238, 330, 452, 90, false);
     if (!s.locks[0]) {
       [248, 468].forEach(function (dx) {
         rr(c, dx, 340, 212, 70, 6);
@@ -488,6 +509,7 @@
     // shelf board
     rr(c, 230, 316, 468, 16, 5);
     fillStroke(c, grad(c, 0, 316, 0, 332, [[0, '#c98a4b'], [1, '#96602a']]), 3);
+    woodGrain(c, 230, 316, 468, 16, false);
     // jars
     S.JARS.forEach(function (jar, i) {
       var r = S.jarRect(i);
@@ -498,10 +520,12 @@
       rr(c, 2, 14, r.w - 4, r.h - 14, 10);
       fillStroke(c, grad(c, 0, 14, 0, r.h, [[0, jar.jam], [1, jar.jam]]), 3);
       c.fillStyle = 'rgba(255,255,255,.28)'; rr(c, 8, 22, 12, r.h - 36, 6); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.35)';
+      [[46, 30], [52, 48], [44, 66]].forEach(function (b) { circ(c, b[0], b[1], 2.6); c.fill(); });
       // label
-      rr(c, 6, 36, r.w - 12, 46, 6); fillStroke(c, '#fffaf0', 2);
+      rr(c, 3, 36, r.w - 6, 46, 6); fillStroke(c, '#fffaf0', 2);
       drawFruit(c, jar.id, r.w / 2, 52, 14);
-      text(c, jar.label, r.w / 2, 73, '800 11.5px ' + SANS, PLUM);
+      text(c, jar.label, r.w / 2, 74, '800 ' + (jar.label.length > 5 ? 11 : 12.5) + 'px ' + SANS, PLUM);
       // gingham lid
       c.save(); rr(c, -1, 0, r.w + 2, 18, 6); c.clip();
       c.fillStyle = '#fff'; c.fillRect(-1, 0, r.w + 2, 18);
@@ -527,12 +551,15 @@
       rr(c, lx, 328, 14, 92, 4); fillStroke(c, '#a86a34', 2.5);
     });
     rr(c, 28, 376, 182, 10, 4); fillStroke(c, '#b97a3e', 2.5);
-    // bowls under counter
-    [[70, '#c21847'], [126, '#5d9c46'], [176, '#f28c28']].forEach(function (b) {
-      c.beginPath(); c.arc(b[0], 376, 21, 0, Math.PI); c.closePath();
-      fillStroke(c, b[1], 2.5);
-      ell(c, b[0], 376, 21, 5); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill();
-    });
+    woodGrain(c, 20, 312, 198, 16, false);
+    // gingham cloth draped on the counter edge (texture, calm colours)
+    c.save(); rr(c, 30, 328, 178, 34, 5); c.clip();
+    c.fillStyle = '#fffaf0'; c.fillRect(30, 328, 178, 34);
+    c.fillStyle = 'rgba(194,24,71,.28)';
+    for (var gy2 = 328; gy2 < 362; gy2 += 14) c.fillRect(30, gy2, 178, 7);
+    for (var gx2 = 30; gx2 < 208; gx2 += 14) c.fillRect(gx2, 328, 7, 34);
+    c.restore();
+    rr(c, 30, 328, 178, 34, 5); c.lineWidth = 2.5; c.strokeStyle = OUT; c.stroke();
     // jam pot
     c.save(); c.translate(82, 312);
     steam(c, -12, -58, t, 0); steam(c, 10, -58, t, 2.1);
@@ -715,6 +742,7 @@
     } else {
       rr(c, 1034, 84, 144, 336, 6);
       fillStroke(c, grad(c, 1034, 84, 1178, 420, [[0, '#37965e'], [1, '#22663d']]), 3.5);
+      woodGrain(c, 1034, 84, 144, 336, true);
       // round window
       circ(c, 1106, 148, 37); fillStroke(c, '#fffaf0', 5);
       circ(c, 1106, 148, 31);
@@ -758,6 +786,11 @@
       c.fillStyle = col; c.fill();
       c.lineWidth = 2; c.strokeStyle = 'rgba(109,63,29,.55)'; c.stroke();
     });
+    c.strokeStyle = 'rgba(255,243,217,.9)'; c.lineWidth = 2.5; c.lineCap = 'round';
+    for (var fr = -2; fr <= 2; fr++) {
+      c.beginPath(); c.moveTo(282, 403 + fr * 6); c.lineTo(264, 405 + fr * 7); c.stroke();
+      c.beginPath(); c.moveTo(646, 403 + fr * 6); c.lineTo(664, 405 + fr * 7); c.stroke();
+    }
     if (!s.spoonFound) {
       c.save(); c.translate(612, 398); c.rotate(0.5);
       ell(c, 0, -14, 9, 13); fillStroke(c, '#dfe7ef', 2);
@@ -801,6 +834,31 @@
       if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
     }
     c.closePath();
+  }
+
+  // The gold notch on a hex rim: angle step 0 = top vertex, each click
+  // turns it one vertex clockwise. Match it to the chalkboard picture.
+  function drawNotch(c, x, y, r, step) {
+    var a = Math.PI / 3 * step - Math.PI / 2;
+    var nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
+    circ(c, nx, ny, Math.max(6, r * 0.2));
+    fillStroke(c, grad(c, nx - 8, ny - 8, nx + 8, ny + 8,
+      [[0, '#ffe066'], [1, '#e08a0c']]), 2.5);
+    circ(c, nx, ny, Math.max(2.5, r * 0.08));
+    c.fillStyle = '#7a4413'; c.fill();
+  }
+
+  // Curved "click to rotate" arrow around a hex.
+  function drawRotateArrow(c, x, y, r, color) {
+    c.save();
+    c.strokeStyle = color; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.arc(x, y, r, -Math.PI * 0.85, -Math.PI * 0.25); c.stroke();
+    var a = -Math.PI * 0.25;
+    var ax = x + Math.cos(a) * r, ay = y + Math.sin(a) * r;
+    c.beginPath();
+    c.moveTo(ax + 9, ay - 2); c.lineTo(ax - 4, ay - 9); c.lineTo(ax - 2, ay + 7);
+    c.closePath(); c.fillStyle = color; c.fill();
+    c.restore();
   }
 
   function drawHexIcon(c, id, x, y, r) {
@@ -876,15 +934,22 @@
     c.quadraticCurveTo(774, 84, 774, 122);
     c.lineTo(774, 344); c.closePath();
     c.lineWidth = 2.5; c.strokeStyle = 'rgba(255,233,201,.6)'; c.stroke();
+    woodGrain(c, 706, 72, 78, 272, true);
     // honeycomb window
-    hexPath(c, 745, 152, 27); fillStroke(c, '#ffcf4d', 3);
-    hexPath(c, 745, 152, 18); c.lineWidth = 2; c.strokeStyle = 'rgba(122,68,19,.7)'; c.stroke();
-    drawHexIcon(c, 'bee', 745, 152, 15);
-    // sign + lock pill
-    rr(c, 710, 186, 70, 28, 8); fillStroke(c, '#fffaf0', 2.5);
-    text(c, 'LARDER', 745, 201, '800 15px ' + SANS, PLUM);
-    pill(c, 712, 220, 66, 24, s.locks[2] ? '#5d9c46' : '#f2a90c');
-    text(c, s.locks[2] ? 'LOCK 3 ✓' : 'LOCK 3 →', 745, 233, '800 12.5px ' + SANS, '#fff');
+    hexPath(c, 745, 138, 28); fillStroke(c, '#ffcf4d', 3);
+    hexPath(c, 745, 138, 19); c.lineWidth = 2; c.strokeStyle = 'rgba(122,68,19,.7)'; c.stroke();
+    drawHexIcon(c, 'bee', 745, 138, 16);
+    // BIG hanging sign, wider than the door, cream on plum with a gold
+    // rim — readable even in a 320px thumbnail
+    c.strokeStyle = '#e8b64c'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(716, 168); c.lineTo(708, 182);
+    c.moveTo(774, 168); c.lineTo(782, 182); c.stroke();
+    rr(c, 690, 182, 110, 40, 10);
+    fillStroke(c, grad(c, 0, 182, 0, 222, [[0, '#fffdf6'], [1, '#ffe9c9']]), 3.5);
+    rr(c, 695, 187, 100, 30, 7); c.lineWidth = 2; c.strokeStyle = '#e8b64c'; c.stroke();
+    text(c, 'LARDER →', 745, 203, '800 21px ' + SANS, PLUM);
+    pill(c, 696, 228, 84, 30, s.locks[2] ? '#5d9c46' : '#f2a90c');
+    text(c, s.locks[2] ? 'LOCK 3 ✓' : 'LOCK 3 →', 738, 244, '800 14px ' + SANS, '#fff');
     circ(c, 772, 292, 8); fillStroke(c, '#e8b64c', 2.5);   // knob
     // warm light spilling under the door
     c.beginPath(); c.moveTo(708, 344); c.lineTo(782, 344); c.lineTo(796, 366); c.lineTo(694, 366);
@@ -903,6 +968,10 @@
     for (var wx = 60; wx < 1280; wx += 120) {
       c.beginPath(); c.moveTo(wx, 60); c.lineTo(wx, 368); c.stroke();
     }
+    c.fillStyle = 'rgba(180,130,80,.20)';
+    for (var spx = 24; spx < 1280; spx += 58)
+      for (var spy = 84; spy < 360; spy += 52)
+        { circ(c, spx + ((spy * 7) % 23), spy + ((spx * 3) % 17), 2.4); c.fill(); }
     c.fillStyle = grad(c, 0, 368, 0, 420, [[0, '#e8c9a0'], [1, '#cfa06e']]);
     c.fillRect(0, 368, 1280, 52);
     c.strokeStyle = 'rgba(109,63,29,.45)';
@@ -935,22 +1004,37 @@
     text(c, 'sunny side', 81, 306, 'italic 700 14px ' + SERIF, '#7a4413');
     text(c, 'that way', 81, 326, 'italic 700 14px ' + SERIF, '#7a4413');
 
-    // chalkboard with the honey order
+    // chalkboard: the rotation target pictures (gold notch angle per hex)
     rr(c, 162, 92, 276, 208, 12); fillStroke(c, '#8a5527', 4);
+    woodGrain(c, 162, 92, 276, 208, false);
     rr(c, 174, 104, 252, 184, 8); fillStroke(c, '#2e5d4f', 2.5);
-    drawMadame(c, 216, 152, 30);
-    text(c, 'HONEY ORDER', 330, 128, '800 21px ' + SERIF, '#ffe9c9');
-    text(c, 'tap the hexes', 330, 152, 'italic 700 15px ' + SERIF, '#b5e48c');
+    // chalk smudges
+    c.fillStyle = 'rgba(255,255,255,.07)';
+    [[240, 140, 52, 16], [360, 250, 64, 18], [280, 272, 44, 12]].forEach(function (sm) {
+      ell(c, sm[0], sm[1], sm[2], sm[3]); c.fill();
+    });
+    drawMadame(c, 210, 146, 27);
+    text(c, 'ROTATE THE', 344, 126, '800 21px ' + SERIF, '#ffe9c9');
+    text(c, 'HONEY HEXES ⟳', 344, 150, '800 21px ' + SERIF, '#ffd94d');
     S.honeyOf(s).forEach(function (id, i) {
       var cx2 = 222 + i * 80;
-      hexPath(c, cx2, 208, 34); fillStroke(c, '#fffaf0', 2.5);
-      drawHexIcon(c, id, cx2, 206, 22);
-      text(c, id.toUpperCase(), cx2, 256, '800 12.5px ' + SANS, '#ffe9c9');
-      circ(c, cx2 - 30, 182, 12); fillStroke(c, '#c21847', 2);
-      text(c, String(i + 1), cx2 - 30, 183, '800 13px ' + SANS, '#fff');
-      if (i < 2) text(c, '→', cx2 + 40, 208, '800 22px ' + SANS, '#ffe9c9');
+      var locked = S.hexIsLocked(s, id);
+      hexPath(c, cx2, 208, 34);
+      fillStroke(c, locked ? '#b5e48c' : '#fffaf0', 2.5);
+      // icon turned to its TARGET angle, exactly as it must end up
+      c.save(); c.translate(cx2, 206);
+      c.rotate(S.hexTargetOf(s, id) * Math.PI / 3);
+      drawHexIcon(c, id, 0, 0, 21);
+      c.restore();
+      drawNotch(c, cx2, 208, 34, S.hexTargetOf(s, id));
+      text(c, id.toUpperCase(), cx2, 258, '800 12.5px ' + SANS, '#ffe9c9');
+      if (locked) {
+        circ(c, cx2 + 28, 180, 12); fillStroke(c, '#5d9c46', 2);
+        text(c, '✓', cx2 + 28, 181, '800 13px ' + SANS, '#fff');
+      }
     });
-    text(c, 'then glaze the loaf!', 300, 282, 'italic 700 14.5px ' + SERIF, '#ffd9ec');
+    text(c, 'click a hex to turn it — match the gold notch!',
+      300, 282, 'italic 700 14px ' + SERIF, '#ffd9ec');
     // crates + sacks under the chalkboard
     [[176, 336, 118, 84, '#c98a4b'], [306, 352, 124, 68, '#b97a3e']].forEach(function (b) {
       rr(c, b[0], b[1], b[2], b[3], 7); fillStroke(c, b[4], 3);
@@ -965,23 +1049,44 @@
     // honeycomb cabinet (LOCK 3) — the centrepiece
     rr(c, 452, 96, 416, 288, 16);
     fillStroke(c, grad(c, 0, 96, 0, 384, [[0, '#a86a34'], [1, '#7d4c20']]), 4);
+    woodGrain(c, 452, 96, 416, 288, true);
     rr(c, 466, 110, 388, 260, 12); fillStroke(c, '#fff3d9', 2.5);
-    pill(c, 540, 104, 240, 34, s.locks[2] ? '#5d9c46' : PLUM);
+    pill(c, 552, 100, 216, 32, s.locks[2] ? '#5d9c46' : PLUM);
     text(c, s.locks[2] ? '✓ LOCK 3 · HONEYCOMB' : '🔒 LOCK 3 · HONEYCOMB',
-      660, 122, '800 17px ' + SANS, '#fff');
+      660, 117, '800 16px ' + SANS, '#fff');
     S.HEXES.forEach(function (hx) {
-      var step = S.honeyOf(s).indexOf(hx.id);
-      var done = !s.locks[2] && step >= 0 && step < s.hexProgress;
-      hexPath(c, hx.x, hx.y + 8, 52);
+      var isChalk = S.honeyOf(s).indexOf(hx.id) >= 0;
+      var locked = S.hexIsLocked(s, hx.id);
+      var cyHex = hx.y + 8;
+      // soft shadow + hex tile (honeycomb cells behind for texture)
+      hexPath(c, hx.x + 3, cyHex + 5, 52);
+      c.fillStyle = 'rgba(109,63,29,.20)'; c.fill();
+      hexPath(c, hx.x, cyHex, 52);
       fillStroke(c, grad(c, hx.x - 50, hx.y - 44, hx.x + 50, hx.y + 60,
-        [[0, '#ffffff'], [1, hx.fill]]), 3);
-      hexPath(c, hx.x, hx.y + 8, 43);
-      c.lineWidth = 2; c.strokeStyle = 'rgba(180,120,30,.55)'; c.stroke();
-      drawHexIcon(c, hx.id, hx.x, hx.y - 2, 27);
-      text(c, hx.label, hx.x, hx.y + 38, '800 13px ' + SANS, PLUM);
-      if (done) {
-        circ(c, hx.x + 38, hx.y - 32, 14); fillStroke(c, '#5d9c46', 2.5);
-        text(c, String(step + 1), hx.x + 38, hx.y - 31, '800 15px ' + SANS, '#fff');
+        [[0, '#ffffff'], [1, locked ? '#b5e48c' : hx.fill]]), 3);
+      hexPath(c, hx.x, cyHex, 43);
+      c.lineWidth = 2;
+      c.strokeStyle = locked ? 'rgba(62,125,44,.8)' : 'rgba(180,120,30,.55)';
+      c.stroke();
+      // the picture itself turns with each click (spin eases in)
+      var rot = S.hexRotOf(s, hx.id);
+      var spin = 0;
+      if (ui && ui.hexSpin && ui.hexSpin.id === hx.id) {
+        var age = Math.min(1, Math.max(0, (t - ui.hexSpin.t0) / 0.28));
+        spin = -(1 - age) * (1 - age) * Math.PI / 3;
+      }
+      c.save(); c.translate(hx.x, hx.y - 4);
+      c.rotate(rot * Math.PI / 3 + spin);
+      drawHexIcon(c, hx.id, 0, 0, 26);
+      c.restore();
+      if (isChalk && !s.locks[2]) {
+        drawNotch(c, hx.x, cyHex, 52, rot);
+        if (!locked) drawRotateArrow(c, hx.x, cyHex, 60, 'rgba(194,24,71,.85)');
+      }
+      text(c, hx.label, hx.x, hx.y + 40, '800 13px ' + SANS, PLUM);
+      if (locked) {
+        circ(c, hx.x + 40, hx.y - 34, 14); fillStroke(c, '#5d9c46', 2.5);
+        text(c, '✓', hx.x + 40, hx.y - 33, '800 15px ' + SANS, '#fff');
       }
     });
     if (s.locks[2]) { // cabinet open: honey jar gone to the tray
@@ -989,7 +1094,7 @@
       c.beginPath(); c.moveTo(644, 252); c.lineTo(656, 266); c.lineTo(680, 236);
       c.lineWidth = 7; c.lineCap = 'round'; c.strokeStyle = '#fff'; c.stroke();
     }
-    text(c, 'Madame’s honeycomb cabinet', 660, 398, 'italic 700 15px ' + SERIF, '#7a4413');
+    text(c, s.locks[2] ? 'Madame’s honeycomb cabinet — open!' : '⟳ click a hex to turn it · match the gold notch', 660, 400, '800 15px ' + SANS, '#7a4413');
 
     // right shelves: cheese, honey, jam
     [150, 222].forEach(function (sy) {
@@ -1065,18 +1170,18 @@
     c.fillStyle = grad(c, 0, 0, 0, 60, [[0, PLUM2], [1, PLUM]]);
     c.fillRect(0, 0, 1280, 60);
     c.fillStyle = '#e8b64c'; c.fillRect(0, 58, 1280, 3);
-    drawFruit(c, 'plum', 34, 30, 19);
-    text(c, 'MADAME PLUM’S', 60, 21, '800 21px ' + SERIF, '#ffe9c9', 'left');
-    text(c, 'JAM PANTRY', 60, 43, '800 21px ' + SERIF, '#ffd9ec', 'left');
-    // quest pill (auto-fit)
+    drawFruit(c, 'plum', 32, 30, 20);
+    text(c, 'MADAME PLUM’S', 58, 20, '800 23px ' + SERIF, '#ffe9c9', 'left');
+    text(c, 'JAM PANTRY', 58, 44, '800 23px ' + SERIF, '#ffd9ec', 'left');
+    // quest pill (short quest strings keep the type big at thumbnail size)
     var quest = S.questFor(s);
-    var fs = 19;
+    var fs = 21;
     c.font = '800 ' + fs + 'px ' + SANS;
-    while (c.measureText(quest).width > 402 && fs > 13) {
+    while (c.measureText(quest).width > 416 && fs > 14) {
       fs--; c.font = '800 ' + fs + 'px ' + SANS;
     }
-    pill(c, 282, 9, 430, 42, '#fffaf0');
-    text(c, quest, 497, 31, '800 ' + fs + 'px ' + SANS, PLUM);
+    pill(c, 262, 8, 446, 44, '#fffaf0');
+    text(c, quest, 485, 31, '800 ' + fs + 'px ' + SANS, PLUM);
     // timer
     pill(c, 722, 12, 84, 36, '#33133a');
     text(c, '⏱ ' + S.fmtTime(s.seconds), 764, 31, '800 17px ' + SANS, '#ffe9c9');
@@ -1335,11 +1440,11 @@
       drawRoom(c, s, t);
       drawWindow(c, t, s);
       drawPoster(c, s);
-      drawLarderDoor(c, s, t);
       drawShelfCupboard(c, s, t, ui);
       drawCounter(c, s, t);
       drawFlour(c, s);
       drawOven(c, s, t);
+      drawLarderDoor(c, s, t);
       drawDoor(c, s, t);
       drawRugSpoon(c, s, t);
     }

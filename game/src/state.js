@@ -1,10 +1,13 @@
 // MADAME PLUM'S JAM PANTRY — shared state, honest counts, quest + stars.
 // 2 sunny rooms (pantry + larder), 4 locks, 35 hotspots, 6 inventory
 // finds, 6 hidden paw prints. The larder branch is open all morning:
-// LOCK 3 (honeycomb) can be cracked before LOCK 1/2. Every morning is
-// new: recipe trio from 6 jars (120 orders), bake temperature
-// (160/180/200), honeycomb trio from 6 hexes (120 orders) and a fresh
-// 4-digit crust code — all shown in the rooms themselves.
+// LOCK 3 (honeycomb ROTATION: click a hex to turn it 60°, match its
+// gold notch to the chalkboard picture) can be cracked before
+// LOCK 1/2 — a different mechanic from LOCK 1's tap-the-jars-in-order.
+// Every morning is new: recipe trio from 6 jars (120 orders), bake
+// temperature (160/180/200), honeycomb trio from 6 hexes with fresh
+// target notch angles, and a fresh 4-digit crust code — all shown in
+// the rooms themselves.
 (function (root) {
   'use strict';
 
@@ -59,7 +62,7 @@
     { id: 'jar-fig',     label: 'Fig jam jar',     rect: jarRect(4) },
     { id: 'jar-pear',    label: 'Pear jam jar',    rect: jarRect(5) },
     { id: 'larder-door', label: 'Larder door — LOCK 3 honeycomb, open all morning',
-      rect: { x: 704, y: 70, w: 82, h: 274 } },
+      rect: { x: 688, y: 64, w: 102, h: 282 } },
     { id: 'dial',   label: 'Oven dial — drag it, or click − / +', rect: { x: 831, y: 82,  w: 136, h: 136 } },
     { id: 'oven',   label: 'Oven door',          rect: { x: 788, y: 238, w: 222, h: 182 } },
     { id: 'keypad', label: 'Door keypad',        rect: { x: 1192, y: 176, w: 76, h: 132 } },
@@ -119,9 +122,21 @@
   }
 
   function freshMorning() {
+    var honeyOrder = shuffled(HEXES.map(function (h) { return h.id; })).slice(0, 3);
+    // Rotation puzzle: each chalk hex has a target notch angle (0-5,
+    // 60° steps) pictured on the chalkboard, and starts turned away
+    // from it by 1-5 steps. Decoy hexes start at a random angle.
+    var hexTarget = {}, hexRot = {};
+    HEXES.forEach(function (hx) {
+      hexTarget[hx.id] = Math.floor(Math.random() * 6);
+      hexRot[hx.id] = honeyOrder.indexOf(hx.id) >= 0
+        ? (hexTarget[hx.id] + 1 + Math.floor(Math.random() * 5)) % 6
+        : Math.floor(Math.random() * 6);
+    });
     return {
       recipe: shuffled(JARS.map(function (j) { return j.id; })).slice(0, 3),
-      honeyOrder: shuffled(HEXES.map(function (h) { return h.id; })).slice(0, 3),
+      honeyOrder: honeyOrder,
+      hexTarget: hexTarget, hexRot: hexRot,
       bakeTemp: BAKE_TEMPS[Math.floor(Math.random() * BAKE_TEMPS.length)],
       doorCode: String(1000 + Math.floor(Math.random() * 9000))
     };
@@ -131,11 +146,12 @@
     var m = freshMorning();
     return {
       recipe: m.recipe, honeyOrder: m.honeyOrder,
+      hexTarget: m.hexTarget, hexRot: m.hexRot, hexLocked: [],
       bakeTemp: m.bakeTemp, doorCode: m.doorCode,
       view: 'pantry',               // 'pantry' | 'larder' — branch freely
       locks: [false, false, false, false], // cupboard, oven, honeycomb, door
       jarProgress: 0,               // correct jars tapped in a row
-      hexProgress: 0,               // correct hexes tapped in a row
+      hexProgress: 0,               // chalk hexes rotated onto their notch
       dial: 0,                      // oven temperature setting
       ovenOpen: false,
       codeAccepted: false,
@@ -165,7 +181,26 @@
     return recipeOf(s).map(function (id) { return id.toUpperCase(); }).join(' → ');
   }
   function honeyNames(s) {
-    return honeyOf(s).map(function (id) { return id.toUpperCase(); }).join(' → ');
+    return honeyOf(s).map(function (id) { return id.toUpperCase(); }).join(' · ');
+  }
+  // Rotation helpers (tolerant of older saves: defaults are angle 0).
+  function hexTargetOf(s, id) {
+    var v = s && s.hexTarget ? s.hexTarget[id] : 0;
+    return (typeof v === 'number' && v >= 0 && v < 6) ? v : 0;
+  }
+  function hexRotOf(s, id) {
+    var v = s && s.hexRot ? s.hexRot[id] : 0;
+    return (typeof v === 'number' && v >= 0 && v < 6) ? v : 0;
+  }
+  function hexIsLocked(s, id) {
+    return !!(s && s.hexLocked && s.hexLocked.indexOf(id) >= 0);
+  }
+  // First chalk hex not yet rotated onto its notch (objective target).
+  function nextHex(s) {
+    var order = honeyOf(s);
+    for (var i = 0; i < order.length; i++)
+      if (!hexIsLocked(s, order[i])) return order[i];
+    return order[order.length - 1];
   }
 
   function has(s, item) { return s.inventory.indexOf(item) >= 0; }
@@ -173,13 +208,13 @@
   function locksOpen(s) { return s.locks.filter(Boolean).length; }
 
   function questFor(s) {
-    if (s.won) return 'You escaped Madame Plum’s pantry!';
-    if (!s.locks[0]) return 'LOCK 1 · Tap the jam jars in recipe order';
-    if (!s.locks[1]) return 'LOCK 2 · Set the oven dial to ' + tempOf(s) + '° and bake';
-    if (!s.locks[2]) return 'LOCK 3 · Larder honeycomb: tap the chalk hexes';
-    if (!s.combined) return 'COMBINE · Click HONEY, then the LOAF in your tray';
-    if (!s.codeAccepted) return 'LOCK 4 · Keypad the crust code, then brass key';
-    return 'Code accepted — turn the brass key: click the door!';
+    if (s.won) return 'You escaped the pantry!';
+    if (!s.locks[0]) return 'LOCK 1 · Tap jars in recipe order';
+    if (!s.locks[1]) return 'LOCK 2 · Dial to ' + tempOf(s) + '° · bake the loaf';
+    if (!s.locks[2]) return 'LOCK 3 · Rotate larder hexes to match';
+    if (!s.combined) return 'COMBINE · Honey + loaf in your tray';
+    if (!s.codeAccepted) return 'LOCK 4 · Keypad code, then brass key';
+    return 'Turn the brass key — click the door!';
   }
 
   // Next objective hotspot id (for the H hint pulse / cat / pot hints).
@@ -188,7 +223,7 @@
     if (s.won) return 'door';
     if (!s.locks[0]) return s.view === 'larder' ? 'back' : 'jar-' + recipeOf(s)[s.jarProgress];
     if (!s.locks[1]) return s.view === 'larder' ? 'back' : (s.dial === tempOf(s) ? 'oven' : 'dial');
-    if (!s.locks[2]) return s.view === 'larder' ? 'hex-' + honeyOf(s)[s.hexProgress] : 'larder-door';
+    if (!s.locks[2]) return s.view === 'larder' ? 'hex-' + nextHex(s) : 'larder-door';
     if (!s.combined) return 'tray';
     if (s.view === 'larder') return 'back';
     if (!s.codeAccepted) return 'keypad';
@@ -202,8 +237,8 @@
     if (!s.locks[1] && s.dial !== tempOf(s))
       return 'Biscuit sniffs the dial: “bake at ' + tempOf(s) + '°”, says the card.';
     if (!s.locks[1]) return tempOf(s) + '°! Biscuit nods at the oven door — mind the heat, use the mitt.';
-    if (!s.locks[2]) return 'Through the larder door: tap the honeycomb hexes ' +
-      honeyOf(s).join(', ') + ' — the chalkboard shows the order.';
+    if (!s.locks[2]) return 'Through the larder door: click the ' +
+      honeyOf(s).join(', ') + ' hexes to rotate them until each gold notch matches the chalkboard.';
     if (!s.combined) return 'Biscuit paws your tray: click the honey jar, then click the loaf. Glaze reveals secrets.';
     if (!s.codeAccepted) return 'Four digits from the honeyed crust, tapped on the door keypad.';
     return 'Now the brass key. Click the green door!';
@@ -233,6 +268,8 @@
     newState: newState, freshMorning: freshMorning,
     recipeOf: recipeOf, honeyOf: honeyOf, tempOf: tempOf, codeOf: codeOf,
     recipeNames: recipeNames, honeyNames: honeyNames,
+    hexTargetOf: hexTargetOf, hexRotOf: hexRotOf, hexIsLocked: hexIsLocked,
+    nextHex: nextHex,
     has: has, give: give, locksOpen: locksOpen, questFor: questFor,
     objectiveFor: objectiveFor, hintTextFor: hintTextFor,
     starsFor: starsFor, fmtTime: fmtTime
