@@ -70,7 +70,7 @@
   function restart() {
     s = S.newState();
     ui.overlay = null; ui.keypadBuf = ''; ui.focusId = null; ui.pulseId = null;
-    toast('A new morning in the pantry. Madame Plum has locked up again…');
+    toast('A new morning: new recipe ' + S.recipeNames(s) + ', bake at ' + S.tempOf(s) + '°, a fresh crust code…');
     save();
   }
 
@@ -86,9 +86,10 @@
 
   // ---------- hit testing ----------
   // Priority: small/precise targets first, cat before rug/oven overlap.
-  var PRIORITY = ['keypad', 'dial', 'jar-plum', 'jar-apricot', 'jar-berry',
-    'jar-lemon', 'jar-fig', 'jar-pear', 'recipe', 'cat', 'door', 'oven',
-    'pot', 'flour', 'rug'];
+  var PRIORITY = S.PAWS.map(function (p) { return p.id; }).concat(
+    ['keypad', 'dial', 'jar-plum', 'jar-apricot', 'jar-berry',
+     'jar-lemon', 'jar-fig', 'jar-pear', 'recipe', 'teapot', 'cat', 'door',
+     'oven', 'pot', 'flour', 'window', 'rug']);
   function hotspotAt(x, y) {
     for (var i = 0; i < PRIORITY.length; i++) {
       var h = S.HOTSPOTS.filter(function (hh) { return hh.id === PRIORITY[i]; })[0];
@@ -120,8 +121,25 @@
     apply(P.act(s, id, opts));
   }
 
+  var dialDrag = null; // {x, y, moved} while dragging the oven dial
+  function dialTempAt(p) {
+    var deg = Math.atan2(p.y - 152, p.x - 899) * 180 / Math.PI;
+    if (deg < 0) deg += 360;
+    var v = (deg - 135) / 270 * 260;
+    return Math.max(0, Math.min(260, Math.round(v / 20) * 20));
+  }
+
   canvas.addEventListener('pointermove', function (e) {
     var p = toCanvas(e);
+    if (dialDrag) {
+      if (Math.hypot(p.x - dialDrag.x, p.y - dialDrag.y) > 6) dialDrag.moved = true;
+      if (dialDrag.moved) {
+        var temp = dialTempAt(p);
+        if (temp !== s.dial) apply(P.setDial(s, temp, false));
+      }
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
     if (ui.overlay === 'keypad') {
       var b = R.keypadButtons().filter(function (bb) {
         return p.x >= bb.x && p.x <= bb.x + bb.w && p.y >= bb.y && p.y <= bb.y + bb.h;
@@ -150,8 +168,28 @@
     var item = slotAt(p.x, p.y);
     if (item) { apply(P.item(s, item)); return; }
     var id = hotspotAt(p.x, p.y);
+    if (id === 'dial') { // drag to turn; a still click keeps −/+ stepping
+      dialDrag = { x: p.x, y: p.y, moved: false };
+      ui.focusId = 'dial';
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      return;
+    }
     if (id) { ui.focusId = id; activate(id, p.x); }
   });
+
+  canvas.addEventListener('pointerup', function (e) {
+    if (!dialDrag) return;
+    var p = toCanvas(e), wasDrag = dialDrag.moved;
+    dialDrag = null;
+    if (wasDrag) {
+      if (s.dial !== S.tempOf(s))
+        toast('Dial: ' + s.dial + '° — the card says ' + S.tempOf(s) + '°.');
+      save();
+    } else {
+      activate('dial', p.x);
+    }
+  });
+  canvas.addEventListener('pointercancel', function () { dialDrag = null; });
 
   function keypadPress(label) {
     A.sfx.unlock();
@@ -211,6 +249,7 @@
   // ---------- screenshot staging (?shot=1..4): real render, staged state ----------
   function stage(n) {
     s = S.newState();
+    s.recipe = ['plum', 'apricot', 'berry']; s.bakeTemp = 180; s.doorCode = '4729';
     s.started = true;
     fixedT = 12.4;
     ui.best = null; // staged shots show the par line, not a verify-run best
@@ -218,25 +257,29 @@
       s.locks[0] = true; s.catSpot = 1; s.jarProgress = 3;
       s.spoonFound = true; s.treatFound = true;
       s.inventory = ['spoon', 'treat', 'mitt', 'key'];
-      s.dial = 160; s.seconds = 83;
+      s.dial = 160; s.seconds = 83; s.windowOpen = true;
+      s.paws = ['paw-sill', 'paw-poster', 'paw-sign', 'paw-rug'];
       ui.focusId = 'dial';
     }
     if (n === 2) { // keypad overlay, 47 typed
       s.locks[1] = true; s.ovenOpen = true; s.catSpot = 2;
       s.inventory = ['spoon', 'mitt', 'key', 'loaf'];
-      s.loafInspected = true; s.dial = 180; s.seconds = 141;
+      s.loafInspected = true; s.dial = 180; s.seconds = 141; s.windowOpen = true;
+      s.paws = ['paw-sill', 'paw-poster', 'paw-sign', 'paw-tile', 'paw-rug'];
       ui.overlay = 'keypad'; ui.keypadBuf = '47'; ui.focusId = null;
     }
     if (n === 3) { // dial at 180, loaf crust popup
       s.locks[1] = true; s.ovenOpen = true; s.catSpot = 2;
       s.inventory = ['spoon', 'mitt', 'key', 'loaf'];
-      s.loafInspected = true; s.dial = 180; s.seconds = 128;
+      s.loafInspected = true; s.dial = 180; s.seconds = 128; s.windowOpen = true;
+      s.paws = ['paw-sill', 'paw-poster', 'paw-tile', 'paw-rug'];
       ui.overlay = 'loaf'; ui.focusId = null;
     }
     if (n === 4) { // door open, confetti, 3 stars
       s.locks = [true, true, true]; s.ovenOpen = true; s.catSpot = 3;
       s.inventory = ['spoon', 'mitt', 'key', 'loaf'];
       s.loafInspected = true; s.codeAccepted = true; s.dial = 180;
+      s.windowOpen = true; s.paws = S.PAWS.map(function (p) { return p.id; });
       s.won = true; s.seconds = 167;
       ui.best = { seconds: 167, stars: 3 };
       ui.focusId = null; fixedT = 5.2;
@@ -262,7 +305,7 @@
   window.__MP = {
     state: function () { return s; },
     ui: function () { return ui; },
-    counts: { hotspots: S.HOTSPOTS.length, items: S.ITEMS.length, locks: 3 },
+    counts: { hotspots: S.HOTSPOTS.length, items: S.ITEMS.length, locks: 3, paws: S.PAWS.length },
     hotspotCenter: function (id) {
       var h = S.HOTSPOTS.filter(function (hh) { return hh.id === id; })[0];
       var r = R.hotspotRect(s, h);

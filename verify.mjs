@@ -20,12 +20,21 @@ function check(name, ok, detail) {
 }
 
 // ---- Honest counts from code ----
-check('15 hotspots / 5 items / 3 locks / 6 jars',
-  S.HOTSPOTS.length === 15 && S.ITEMS.length === 5 && S.JARS.length === 6,
-  S.HOTSPOTS.length + ' hotspots, ' + S.ITEMS.length + ' items, ' + S.JARS.length + ' jars');
-check('hotspot ids unique', new Set(S.HOTSPOTS.map(h => h.id)).size === 15);
-check('recipe order is plum/apricot/berry, bake 180, code 4 digits',
-  S.RECIPE.join(',') === 'plum,apricot,berry' && S.BAKE_TEMP === 180 && S.DOOR_CODE.length === 4);
+check('23 hotspots / 5 items / 3 locks / 6 jars / 6 paw prints',
+  S.HOTSPOTS.length === 23 && S.ITEMS.length === 5 && S.JARS.length === 6 && S.PAWS.length === 6,
+  S.HOTSPOTS.length + ' hotspots, ' + S.ITEMS.length + ' items, ' + S.JARS.length + ' jars, ' + S.PAWS.length + ' paws');
+check('hotspot ids unique', new Set(S.HOTSPOTS.map(h => h.id)).size === 23);
+check('every morning is new: 200 sampled mornings, valid + varied recipe/temp/code', (() => {
+  const seen = new Set(); let ok = true;
+  for (let i = 0; i < 200; i++) {
+    const m = S.freshMorning();
+    ok = ok && m.recipe.length === 3 && new Set(m.recipe).size === 3
+      && m.recipe.every(id => S.JARS.some(j => j.id === id))
+      && S.BAKE_TEMPS.includes(m.bakeTemp) && /^[0-9]{4}$/.test(m.doorCode);
+    seen.add(m.recipe.join(',') + '|' + m.bakeTemp + '|' + m.doorCode);
+  }
+  return ok && seen.size > 190;
+})());
 check('every jar has a hotspot', S.JARS.every(j => S.HOTSPOTS.some(h => h.id === 'jar-' + j.id)));
 check('quest text follows state', (() => {
   const s = S.newState();
@@ -37,38 +46,45 @@ check('quest text follows state', (() => {
   s.won = true; const q6 = S.questFor(s);
   return [q1, q2, q3, q4, q5, q6].every((q, i, a) => a.indexOf(q) === i);
 })());
-check('stars: clean=3, hint=2, hint+mistakes=1', (() => {
+check('stars: clean=3, hint=2, hint+mistakes=1, 6 paws forgive the hint', (() => {
   const s = S.newState(); s.seconds = 120;
   const a = S.starsFor(s); s.hintsUsed = 1; const b = S.starsFor(s);
   s.mistakes = 3; const c = S.starsFor(s);
-  return a === 3 && b === 2 && c === 1;
+  s.mistakes = 0; s.paws = S.PAWS.map(p => p.id); const d = S.starsFor(s);
+  return a === 3 && b === 2 && c === 1 && d === 3;
 })());
 
 // ---- Puzzle chain in Node ----
 {
   const s = S.newState();
-  P.act(s, 'jar-lemon');
+  s.recipe = ['fig', 'lemon', 'pear']; s.bakeTemp = 200; s.doorCode = '8316';
+  P.act(s, 'jar-plum');
   check('wrong jar = mistake + reset', s.mistakes === 1 && s.jarProgress === 0);
   P.act(s, 'rug'); P.act(s, 'flour');
   check('spoon + treat found', S.has(s, 'spoon') && S.has(s, 'treat'));
   P.act(s, 'cat');
   check('treat traded to Biscuit', !S.has(s, 'treat'));
-  P.act(s, 'jar-plum'); P.act(s, 'jar-apricot');
-  const ev = P.act(s, 'jar-berry');
+  P.act(s, 'paw-rug'); P.act(s, 'paw-rug'); P.act(s, 'window'); P.act(s, 'teapot');
+  check('paw collected once, window opens, tea forgives the mistake',
+    s.paws.length === 1 && s.windowOpen === true && s.mistakes === 0 && s.teaDrunk === true);
+  P.act(s, 'jar-fig'); P.act(s, 'jar-lemon');
+  const ev = P.act(s, 'jar-pear');
   check('LOCK 1 opens: mitt + brass key, cat moves',
     s.locks[0] && S.has(s, 'mitt') && S.has(s, 'key') && s.catSpot === 1 && !!ev.msg);
   P.act(s, 'oven');
   check('oven at 0° does not bake', !s.locks[1]);
-  for (let i = 0; i < 9; i++) P.act(s, 'dial', { dir: 1 });
-  check('dial reaches 180 after 9 clicks', s.dial === 180, String(s.dial));
+  P.setDial(s, 120, false);
+  check('drag setDial snaps to 120', s.dial === 120, String(s.dial));
+  for (let i = 0; i < 4; i++) P.act(s, 'dial', { dir: 1 });
+  check('dial clicks from 120 to the card 200', s.dial === 200, String(s.dial));
   P.act(s, 'oven');
   check('LOCK 2 opens: golden loaf, cat moves', s.locks[1] && S.has(s, 'loaf') && s.catSpot === 2);
   const loafEv = P.item(s, 'loaf');
   check('loaf inspection reveals crust code', s.loafInspected && loafEv.overlay === 'loaf');
   let buf = '';
   for (const d of '1234') buf = P.keypadDigit(s, buf, d).buf;
-  check('wrong code clears + mistake', buf === '' && !s.codeAccepted && s.mistakes === 2);
-  for (const d of S.DOOR_CODE) buf = P.keypadDigit(s, buf, d).buf;
+  check('wrong code clears + mistake', buf === '' && !s.codeAccepted && s.mistakes === 1);
+  for (const d of s.doorCode) buf = P.keypadDigit(s, buf, d).buf;
   check('crust code accepted', s.codeAccepted);
   P.act(s, 'door');
   check('LOCK 3: door opens, won, cat in doorway', s.locks[2] && s.won && s.catSpot === 3);
@@ -126,20 +142,44 @@ if (executablePath && puppeteer) {
   // Full playthrough with real clicks
   await page.goto(url + '?fresh=1', { waitUntil: 'load' });
   await new Promise(r => setTimeout(r, 400));
-  let c = await center('jar-lemon'); await clickCanvas(c.x, c.y);
+  let st0 = await state();
+  const wrongJar = ['plum','apricot','berry','lemon','fig','pear'].find(j => j !== st0.recipe[0]);
+  let c = await center('jar-' + wrongJar); await clickCanvas(c.x, c.y);
+  c = await center('paw-rug'); await clickCanvas(c.x, c.y);
+  c = await center('teapot'); await clickCanvas(c.x, c.y);
   c = await center('rug'); await clickCanvas(612, 398);           // spoon glint
   c = await center('flour'); await clickCanvas(c.x, c.y);
   c = await center('cat'); await clickCanvas(c.x, c.y + 40);      // trade treat
-  for (const j of ['jar-plum', 'jar-apricot', 'jar-berry']) {
-    c = await center(j); await clickCanvas(c.x, c.y);
+  for (const j of st0.recipe) {
+    c = await center('jar-' + j); await clickCanvas(c.x, c.y);
   }
   let st = await state();
-  check('browser: LOCK 1 via real jar clicks', st.locks[0] && st.inventory.includes('mitt')
-    && st.inventory.includes('key') && st.mistakes === 1,
+  check('browser: LOCK 1 via real jar clicks (recipe ' + st0.recipe.join('>') + '), paw + tea worked',
+    st.locks[0] && st.inventory.includes('mitt') && st.inventory.includes('key')
+    && st.mistakes === 0 && st.paws.length === 1 && st.teaDrunk === true,
     'inventory=' + st.inventory.join(','));
-  for (let i = 0; i < 9; i++) await clickCanvas(945, 152);       // dial +20 x9
+  // Drag the dial to 120, then click-step to the card temperature.
+  {
+    const box = await page.evaluate(() => {
+      const b = document.getElementById('game').getBoundingClientRect();
+      return { left: b.left, top: b.top, width: b.width, height: b.height };
+    });
+    const pt = (x, y) => [box.left + x * box.width / 1280, box.top + y * box.height / 480];
+    const ang120 = (135 + 120 / 260 * 270) * Math.PI / 180;
+    const [sx, sy] = pt(899 + 46, 152);
+    const [ex, ey] = pt(899 + Math.cos(ang120) * 46, 152 + Math.sin(ang120) * 46);
+    await page.mouse.move(sx, sy); await page.mouse.down();
+    await page.mouse.move((sx + ex) / 2, (sy + ey) / 2, { steps: 6 });
+    await page.mouse.move(ex, ey, { steps: 6 });
+    await page.mouse.up();
+    await new Promise(r => setTimeout(r, 120));
+  }
   st = await state();
-  check('browser: dial clicked to 180', st.dial === 180, String(st.dial));
+  check('browser: dial drag lands on 120', st.dial === 120, String(st.dial));
+  const steps = (st0.bakeTemp - 120) / 20;
+  for (let i = 0; i < Math.abs(steps); i++) await clickCanvas(steps > 0 ? 945 : 853, 152);
+  st = await state();
+  check('browser: dial stepped to card temp ' + st0.bakeTemp, st.dial === st0.bakeTemp, String(st.dial));
   await clickCanvas(899, 338);                                    // oven door
   st = await state();
   check('browser: LOCK 2 via oven click', st.locks[1] && st.inventory.includes('loaf'));
@@ -152,7 +192,7 @@ if (executablePath && puppeteer) {
   c = await center('keypad'); await clickCanvas(c.x, c.y);
   const overlay2 = await page.evaluate(() => window.__MP.ui().overlay);
   check('browser: keypad overlay opens', overlay2 === 'keypad');
-  await page.keyboard.type('4729', { delay: 60 });
+  await page.keyboard.type(st0.doorCode, { delay: 60 });
   await new Promise(r => setTimeout(r, 200));
   st = await state();
   check('browser: typed code accepted', st.codeAccepted === true);
@@ -174,12 +214,13 @@ if (executablePath && puppeteer) {
   await page.keyboard.press('r');
   st = await state();
   check('keyboard: R restarts clean', st.hintsUsed === 0 && !st.locks[0] && st.inventory.length === 0);
-  // Arrow-cycle to a jar and use it: focus order starts recipe, then jars.
-  await page.keyboard.press('ArrowRight');                        // recipe
-  await page.keyboard.press('ArrowRight');                        // jar-plum
+  // Arrow-cycle to the first recipe jar and use it.
+  st = await state();
+  const jarIdx = ['plum','apricot','berry','lemon','fig','pear'].indexOf(st.recipe[0]);
+  for (let i = 0; i < jarIdx + 2; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   st = await state();
-  check('keyboard: arrows+Enter taps plum jar', st.jarProgress === 1);
+  check('keyboard: arrows+Enter taps first recipe jar (' + st.recipe[0] + ')', st.jarProgress === 1);
 
   check('0 console errors', errors.length === 0, errors.join(' | ') || 'clean');
 
