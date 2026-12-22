@@ -126,6 +126,22 @@
       rr(c, s * 0.85, s * 0.08, s * 0.2, s * 0.3, 3); fillStroke(c, '#e8b64c', 2.5);
     } else if (id === 'loaf') {
       drawLoaf(c, 0, 0, s * 1.05, false);
+    } else if (id === 'honey') {
+      // honey jar with dipper
+      rr(c, -s * 0.62, -s * 0.45, s * 1.24, s * 1.3, s * 0.28);
+      fillStroke(c, grad(c, 0, -s, 0, s, [[0, '#ffcf4d'], [1, '#e08a0c']]), 2.5);
+      c.fillStyle = 'rgba(255,255,255,.4)';
+      rr(c, -s * 0.45, -s * 0.3, s * 0.24, s * 0.95, s * 0.12); c.fill();
+      rr(c, -s * 0.68, -s * 0.72, s * 1.36, s * 0.34, s * 0.14);
+      fillStroke(c, '#8a5527', 2.5);
+      c.save(); c.translate(s * 0.42, -s * 0.95); c.rotate(0.6);
+      rr(c, -s * 0.07, -s * 0.55, s * 0.14, s * 0.6, s * 0.07);
+      fillStroke(c, '#c98a4b', 2);
+      [-0.02, 0.16, 0.34].forEach(function (o) {
+        ell(c, 0, o * s, s * 0.3, s * 0.13); fillStroke(c, '#f2a90c', 2);
+      });
+      c.restore();
+      drawHexIcon(c, 'bee', 0, s * 0.22, s * 0.42);
     }
     c.restore();
   }
@@ -432,7 +448,7 @@
     c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 34); c.lineWidth = 6; c.strokeStyle = '#a86a34'; c.stroke();
     rr(c, -14, 34, 28, 38, 8); fillStroke(c, '#e85d4a', 2.5);
     c.restore();
-    c.save(); c.translate(676, 140);
+    c.save(); c.translate(662, 140);
     c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 16); c.lineWidth = 3; c.strokeStyle = '#8a5527'; c.stroke();
     leaf(c, -3, 20, 18, 2.2); leaf(c, 3, 24, 20, 1.2); leaf(c, 0, 34, 16, 1.7);
     c.restore();
@@ -466,7 +482,7 @@
       // swung-open doors
       c.beginPath(); c.moveTo(238, 332); c.lineTo(196, 348); c.lineTo(196, 412); c.lineTo(238, 418); c.closePath();
       fillStroke(c, '#c98a4b', 3);
-      c.beginPath(); c.moveTo(690, 332); c.lineTo(732, 348); c.lineTo(732, 412); c.lineTo(690, 418); c.closePath();
+      c.beginPath(); c.moveTo(690, 332); c.lineTo(718, 348); c.lineTo(718, 412); c.lineTo(690, 418); c.closePath();
       fillStroke(c, '#c98a4b', 3);
     }
     // shelf board
@@ -556,7 +572,7 @@
   }
 
   function drawFlour(c, s) {
-    c.save(); c.translate(690, 420);
+    c.save(); c.translate(655, 420);
     ell(c, 0, -3, 40, 8); c.fillStyle = 'rgba(109,63,29,.25)'; c.fill();
     c.beginPath();
     c.moveTo(-30, 0); c.quadraticCurveTo(-38, -52, -20, -72);
@@ -719,7 +735,7 @@
       circ(c, 1058, 262, 10); fillStroke(c, '#e8b64c', 2.5);       // knob
       rr(c, 1048, 272, 20, 30, 5); fillStroke(c, '#c9930a', 2);      // plate
       drawPadlock(c, 1132, 268, 20, s.codeAccepted);
-      text(c, 'LOCK 3', 1106, 398, '800 14px ' + SANS, '#d9f2c9');
+      text(c, 'LOCK 4', 1106, 398, '800 14px ' + SANS, '#d9f2c9');
     }
     // keypad wall box
     rr(c, 1192, 176, 76, 132, 10);
@@ -765,6 +781,7 @@
   }
   function drawPaws(c, s, t) {
     S.PAWS.forEach(function (p, i) {
+      if (p.view !== s.view) return;
       var got = s.paws && s.paws.indexOf(p.id) >= 0;
       if (got) drawPawPrint(c, p.x, p.y, 1.05, '#7b2d8b', 0.95);
       else {
@@ -773,6 +790,274 @@
         star4(c, p.x + 13, p.y - 12 + Math.sin(t * 3 + i) * 2, 5.5);
       }
     });
+  }
+
+  // ---------- larder door (in the pantry) + the larder room ----------
+  function hexPath(c, x, y, r) {
+    c.beginPath();
+    for (var i = 0; i < 6; i++) {
+      var a = Math.PI / 3 * i - Math.PI / 2;
+      var px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+  }
+
+  function drawHexIcon(c, id, x, y, r) {
+    c.save(); c.translate(x, y);
+    if (id === 'bee') {
+      ell(c, -r * 0.42, -r * 0.55, r * 0.42, r * 0.24);
+      c.fillStyle = 'rgba(255,255,255,.85)'; c.fill();
+      c.lineWidth = 2; c.strokeStyle = OUT; c.stroke();
+      ell(c, r * 0.42, -r * 0.55, r * 0.42, r * 0.24); c.fill(); c.stroke();
+      ell(c, 0, 0, r * 0.78, r * 0.62);
+      fillStroke(c, grad(c, -r, -r, r, r, [[0, '#ffe066'], [1, '#f2a90c']]), 2.5);
+      c.save(); ell(c, 0, 0, r * 0.78, r * 0.62); c.clip();
+      c.fillStyle = '#4a2a10';
+      [-0.38, 0.02, 0.42].forEach(function (o) { c.fillRect(o * r - r * 0.11, -r, r * 0.22, r * 2); });
+      c.restore();
+      circ(c, -r * 0.52, -r * 0.18, r * 0.1); c.fillStyle = '#1c1408'; c.fill();
+    } else if (id === 'flower') {
+      for (var i = 0; i < 6; i++) {
+        var a = i * Math.PI / 3;
+        ell(c, Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52, r * 0.4, r * 0.4);
+        fillStroke(c, '#ff8fab', 2);
+      }
+      circ(c, 0, 0, r * 0.36); fillStroke(c, '#ffe066', 2.5);
+      circ(c, -r * 0.12, -r * 0.06, r * 0.07); c.fillStyle = OUT; c.fill();
+      circ(c, r * 0.12, -r * 0.06, r * 0.07); c.fill();
+    } else if (id === 'clover') {
+      [[0, -0.45], [-0.45, 0.12], [0.45, 0.12]].forEach(function (p) {
+        circ(c, p[0] * r, p[1] * r, r * 0.42); fillStroke(c, '#5d9c46', 2.5);
+        circ(c, p[0] * r - r * 0.13, p[1] * r - r * 0.13, r * 0.12);
+        c.fillStyle = 'rgba(255,255,255,.55)'; c.fill();
+      });
+      c.beginPath(); c.moveTo(0, r * 0.3); c.quadraticCurveTo(r * 0.15, r * 0.75, r * 0.4, r * 0.95);
+      c.lineWidth = r * 0.14; c.lineCap = 'round'; c.strokeStyle = '#3e7d2c'; c.stroke();
+    } else if (id === 'sun') {
+      c.strokeStyle = '#f2a90c'; c.lineWidth = r * 0.16; c.lineCap = 'round';
+      for (var k = 0; k < 8; k++) {
+        var aa = k * Math.PI / 4;
+        c.beginPath();
+        c.moveTo(Math.cos(aa) * r * 0.68, Math.sin(aa) * r * 0.68);
+        c.lineTo(Math.cos(aa) * r * 0.98, Math.sin(aa) * r * 0.98); c.stroke();
+      }
+      circ(c, 0, 0, r * 0.62);
+      fillStroke(c, grad(c, -r, -r, r, r, [[0, '#ffe066'], [1, '#f7b733']]), 2.5);
+      circ(c, -r * 0.2, -r * 0.1, r * 0.09); c.fillStyle = '#7a4413'; c.fill();
+      circ(c, r * 0.2, -r * 0.1, r * 0.09); c.fill();
+      c.beginPath(); c.arc(0, r * 0.08, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI);
+      c.strokeStyle = '#7a4413'; c.lineWidth = 2.5; c.stroke();
+    } else if (id === 'berry') {
+      drawFruit(c, 'berry', 0, 0, r * 0.95);
+    } else if (id === 'moon') {
+      c.beginPath(); c.arc(0, 0, r * 0.8, Math.PI * 0.35, Math.PI * 1.65);
+      c.quadraticCurveTo(r * 0.55, 0, Math.cos(Math.PI * 0.35) * r * 0.8, Math.sin(Math.PI * 0.35) * r * 0.8);
+      c.closePath();
+      fillStroke(c, grad(c, -r, -r, r, r, [[0, '#ffe9a8'], [1, '#f2c531']]), 2.5);
+      c.fillStyle = '#f2a90c'; star4(c, r * 0.55, -r * 0.55, r * 0.3);
+      star4(c, r * 0.8, r * 0.25, r * 0.2);
+    }
+    c.restore();
+  }
+
+  function drawLarderDoor(c, s, t) {
+    // arched plum door between the utensils and the oven tile
+    c.save();
+    c.beginPath();
+    c.moveTo(706, 344); c.lineTo(706, 118);
+    c.quadraticCurveTo(706, 72, 745, 72);
+    c.quadraticCurveTo(784, 72, 784, 118);
+    c.lineTo(784, 344); c.closePath();
+    fillStroke(c, grad(c, 706, 72, 784, 344, [[0, '#8a4a8f'], [1, '#5b2160']]), 3.5);
+    c.beginPath();
+    c.moveTo(716, 344); c.lineTo(716, 122);
+    c.quadraticCurveTo(716, 84, 745, 84);
+    c.quadraticCurveTo(774, 84, 774, 122);
+    c.lineTo(774, 344); c.closePath();
+    c.lineWidth = 2.5; c.strokeStyle = 'rgba(255,233,201,.6)'; c.stroke();
+    // honeycomb window
+    hexPath(c, 745, 152, 27); fillStroke(c, '#ffcf4d', 3);
+    hexPath(c, 745, 152, 18); c.lineWidth = 2; c.strokeStyle = 'rgba(122,68,19,.7)'; c.stroke();
+    drawHexIcon(c, 'bee', 745, 152, 15);
+    // sign + lock pill
+    rr(c, 710, 186, 70, 28, 8); fillStroke(c, '#fffaf0', 2.5);
+    text(c, 'LARDER', 745, 201, '800 15px ' + SANS, PLUM);
+    pill(c, 712, 220, 66, 24, s.locks[2] ? '#5d9c46' : '#f2a90c');
+    text(c, s.locks[2] ? 'LOCK 3 ✓' : 'LOCK 3 →', 745, 233, '800 12.5px ' + SANS, '#fff');
+    circ(c, 772, 292, 8); fillStroke(c, '#e8b64c', 2.5);   // knob
+    // warm light spilling under the door
+    c.beginPath(); c.moveTo(708, 344); c.lineTo(782, 344); c.lineTo(796, 366); c.lineTo(694, 366);
+    c.closePath(); c.fillStyle = 'rgba(255,207,77,' + (0.35 + Math.sin(t * 2.4) * 0.08) + ')'; c.fill();
+    c.restore();
+  }
+
+  function drawLarder(c, s, t, ui) {
+    // bright stone-and-cream larder (never a dark cellar)
+    c.fillStyle = grad(c, 0, 60, 0, 368, [[0, '#fff8e6'], [1, '#ffe3ba']]);
+    c.fillRect(0, 60, 1280, 308);
+    c.strokeStyle = 'rgba(200,150,90,.35)'; c.lineWidth = 2;
+    for (var wy = 108; wy < 368; wy += 52) {
+      c.beginPath(); c.moveTo(0, wy); c.lineTo(1280, wy); c.stroke();
+    }
+    for (var wx = 60; wx < 1280; wx += 120) {
+      c.beginPath(); c.moveTo(wx, 60); c.lineTo(wx, 368); c.stroke();
+    }
+    c.fillStyle = grad(c, 0, 368, 0, 420, [[0, '#e8c9a0'], [1, '#cfa06e']]);
+    c.fillRect(0, 368, 1280, 52);
+    c.strokeStyle = 'rgba(109,63,29,.45)';
+    for (var fx = 0; fx < 1280; fx += 106) {
+      c.beginPath(); c.moveTo(fx, 368); c.lineTo(fx - 18, 420); c.stroke();
+    }
+    c.beginPath(); c.moveTo(0, 394); c.lineTo(1280, 394); c.stroke();
+    // hanging herbs + garlic along the top
+    for (var hi = 0; hi < 7; hi++) {
+      var hx2 = 190 + hi * 150;
+      c.strokeStyle = 'rgba(109,63,29,.7)'; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(hx2, 60); c.lineTo(hx2, 82); c.stroke();
+      if (hi % 2 === 0) { leaf(c, hx2 - 4, 86, 20, 2.3); leaf(c, hx2 + 4, 90, 22, 1.1); }
+      else {
+        ell(c, hx2, 96, 11, 15); fillStroke(c, '#fff6e8', 2);
+        c.strokeStyle = 'rgba(180,140,90,.8)'; c.lineWidth = 1.8;
+        c.beginPath(); c.moveTo(hx2, 82); c.lineTo(hx2, 110); c.stroke();
+      }
+    }
+    // back door (arch, pantry glow)
+    c.beginPath();
+    c.moveTo(24, 420); c.lineTo(24, 210);
+    c.quadraticCurveTo(24, 152, 81, 152);
+    c.quadraticCurveTo(138, 152, 138, 210);
+    c.lineTo(138, 420); c.closePath();
+    fillStroke(c, grad(c, 24, 152, 138, 420, [[0, '#ffe9a8'], [1, '#f7c873']]), 3.5);
+    rr(c, 34, 236, 94, 34, 9); fillStroke(c, '#fffaf0', 2.5);
+    text(c, '← PANTRY', 81, 254, '800 16px ' + SANS, PLUM);
+    drawFruit(c, 'plum', 81, 198, 20);
+    text(c, 'sunny side', 81, 306, 'italic 700 14px ' + SERIF, '#7a4413');
+    text(c, 'that way', 81, 326, 'italic 700 14px ' + SERIF, '#7a4413');
+
+    // chalkboard with the honey order
+    rr(c, 162, 92, 276, 208, 12); fillStroke(c, '#8a5527', 4);
+    rr(c, 174, 104, 252, 184, 8); fillStroke(c, '#2e5d4f', 2.5);
+    drawMadame(c, 216, 152, 30);
+    text(c, 'HONEY ORDER', 330, 128, '800 21px ' + SERIF, '#ffe9c9');
+    text(c, 'tap the hexes', 330, 152, 'italic 700 15px ' + SERIF, '#b5e48c');
+    S.honeyOf(s).forEach(function (id, i) {
+      var cx2 = 222 + i * 80;
+      hexPath(c, cx2, 208, 34); fillStroke(c, '#fffaf0', 2.5);
+      drawHexIcon(c, id, cx2, 206, 22);
+      text(c, id.toUpperCase(), cx2, 256, '800 12.5px ' + SANS, '#ffe9c9');
+      circ(c, cx2 - 30, 182, 12); fillStroke(c, '#c21847', 2);
+      text(c, String(i + 1), cx2 - 30, 183, '800 13px ' + SANS, '#fff');
+      if (i < 2) text(c, '→', cx2 + 40, 208, '800 22px ' + SANS, '#ffe9c9');
+    });
+    text(c, 'then glaze the loaf!', 300, 282, 'italic 700 14.5px ' + SERIF, '#ffd9ec');
+    // crates + sacks under the chalkboard
+    [[176, 336, 118, 84, '#c98a4b'], [306, 352, 124, 68, '#b97a3e']].forEach(function (b) {
+      rr(c, b[0], b[1], b[2], b[3], 7); fillStroke(c, b[4], 3);
+      c.strokeStyle = 'rgba(109,63,29,.65)'; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(b[0] + b[2], b[1] + b[3]);
+      c.moveTo(b[0] + b[2], b[1]); c.lineTo(b[0], b[1] + b[3]); c.stroke();
+    });
+    text(c, 'PLUMS', 235, 380, '800 15px ' + SERIF, '#fff3d9');
+    [206, 235, 264].forEach(function (px) { drawFruit(c, 'plum', px, 328, 15); });
+    text(c, 'OATS', 368, 388, '800 15px ' + SERIF, '#fff3d9');
+
+    // honeycomb cabinet (LOCK 3) — the centrepiece
+    rr(c, 452, 96, 416, 288, 16);
+    fillStroke(c, grad(c, 0, 96, 0, 384, [[0, '#a86a34'], [1, '#7d4c20']]), 4);
+    rr(c, 466, 110, 388, 260, 12); fillStroke(c, '#fff3d9', 2.5);
+    pill(c, 540, 104, 240, 34, s.locks[2] ? '#5d9c46' : PLUM);
+    text(c, s.locks[2] ? '✓ LOCK 3 · HONEYCOMB' : '🔒 LOCK 3 · HONEYCOMB',
+      660, 122, '800 17px ' + SANS, '#fff');
+    S.HEXES.forEach(function (hx) {
+      var step = S.honeyOf(s).indexOf(hx.id);
+      var done = !s.locks[2] && step >= 0 && step < s.hexProgress;
+      hexPath(c, hx.x, hx.y + 8, 52);
+      fillStroke(c, grad(c, hx.x - 50, hx.y - 44, hx.x + 50, hx.y + 60,
+        [[0, '#ffffff'], [1, hx.fill]]), 3);
+      hexPath(c, hx.x, hx.y + 8, 43);
+      c.lineWidth = 2; c.strokeStyle = 'rgba(180,120,30,.55)'; c.stroke();
+      drawHexIcon(c, hx.id, hx.x, hx.y - 2, 27);
+      text(c, hx.label, hx.x, hx.y + 38, '800 13px ' + SANS, PLUM);
+      if (done) {
+        circ(c, hx.x + 38, hx.y - 32, 14); fillStroke(c, '#5d9c46', 2.5);
+        text(c, String(step + 1), hx.x + 38, hx.y - 31, '800 15px ' + SANS, '#fff');
+      }
+    });
+    if (s.locks[2]) { // cabinet open: honey jar gone to the tray
+      circ(c, 660, 252, 34); fillStroke(c, '#5d9c46', 3);
+      c.beginPath(); c.moveTo(644, 252); c.lineTo(656, 266); c.lineTo(680, 236);
+      c.lineWidth = 7; c.lineCap = 'round'; c.strokeStyle = '#fff'; c.stroke();
+    }
+    text(c, 'Madame’s honeycomb cabinet', 660, 398, 'italic 700 15px ' + SERIF, '#7a4413');
+
+    // right shelves: cheese, honey, jam
+    [150, 222].forEach(function (sy) {
+      rr(c, 884, sy + 44, 376, 14, 5);
+      fillStroke(c, grad(c, 0, sy + 44, 0, sy + 58, [[0, '#c98a4b'], [1, '#96602a']]), 3);
+    });
+    // cheese wheels
+    [[936, 150, 40], [1030, 158, 32]].forEach(function (w) {
+      circ(c, w[0], w[1], w[2]);
+      fillStroke(c, grad(c, w[0] - w[2], w[1] - w[2], w[0] + w[2], w[1] + w[2],
+        [[0, '#ffe066'], [1, '#f2b733']]), 3);
+      c.beginPath(); c.moveTo(w[0], w[1]);
+      c.lineTo(w[0] + w[2], w[1] - w[2] * 0.35); c.lineTo(w[0] + w[2] * 0.72, w[1] + w[2] * 0.62);
+      c.closePath(); c.fillStyle = '#fff3d9'; c.fill();
+      c.lineWidth = 2.5; c.strokeStyle = OUT; c.stroke();
+      [[-0.4, -0.3], [0.05, 0.42], [-0.55, 0.3]].forEach(function (o) {
+        circ(c, w[0] + o[0] * w[2], w[1] + o[1] * w[2], w[2] * 0.14);
+        c.fillStyle = 'rgba(200,140,20,.55)'; c.fill();
+      });
+    });
+    pill(c, 884, 104, 92, 24, '#fffaf0');
+    text(c, 'CHEESE', 930, 117, '800 13px ' + SANS, PLUM);
+    // honey + jam jars on shelves
+    [[1104, 152], [1156, 152]].forEach(function (p) {
+      drawItem(c, 'honey', p[0], p[1], 25);
+    });
+    pill(c, 1088, 104, 84, 24, '#fffaf0');
+    text(c, 'HONEY', 1130, 117, '800 13px ' + SANS, PLUM);
+    S.JARS.forEach(function (jar, i) {
+      var jx = 916 + i * 60;
+      rr(c, jx - 20, 226, 40, 40, 8); fillStroke(c, jar.jam, 2.5);
+      rr(c, jx - 21, 218, 42, 11, 4); fillStroke(c, jar.lid, 2);
+      drawFruit(c, jar.id, jx, 246, 13);
+    });
+    pill(c, 884, 176, 70, 24, '#fffaf0');
+    text(c, 'JAM', 919, 189, '800 13px ' + SANS, PLUM);
+    // barrels
+    [[1136, 420], [1224, 420]].forEach(function (b) {
+      c.save(); c.translate(b[0], b[1]);
+      c.beginPath();
+      c.moveTo(-42, 0); c.quadraticCurveTo(-52, -58, -38, -112);
+      c.lineTo(38, -112); c.quadraticCurveTo(52, -58, 42, 0); c.closePath();
+      fillStroke(c, grad(c, -50, -112, 50, 0, [[0, '#c98a4b'], [0.5, '#a86a34'], [1, '#8a5527']]), 3);
+      [-96, -56, -16].forEach(function (by) {
+        c.beginPath(); c.moveTo(-46, by); c.quadraticCurveTo(0, by + 7, 46, by);
+        c.lineWidth = 6; c.strokeStyle = '#5b3a17'; c.stroke();
+      });
+      ell(c, 0, -112, 38, 9); fillStroke(c, '#d99a58', 2.5);
+      c.restore();
+    });
+    text(c, 'PICKLES', 1136, 362, '800 13px ' + SERIF, '#ffe9c9');
+    text(c, 'VINEGAR', 1224, 362, '800 13px ' + SERIF, '#ffe9c9');
+    // brass lantern (toggle)
+    c.strokeStyle = 'rgba(109,63,29,.8)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(1210, 60); c.lineTo(1210, 84); c.stroke();
+    if (s.lanternLit) {
+      var lg = c.createRadialGradient(1210, 128, 8, 1210, 128, 110);
+      lg.addColorStop(0, 'rgba(255,214,90,.75)'); lg.addColorStop(1, 'rgba(255,214,90,0)');
+      c.fillStyle = lg; circ(c, 1210, 128, 110); c.fill();
+    }
+    rr(c, 1188, 96, 44, 62, 10);
+    fillStroke(c, s.lanternLit ? '#ffe9a8' : '#e8dcc0', 3);
+    circ(c, 1210, 128, 13); fillStroke(c, s.lanternLit ? '#f2a90c' : '#c9b896', 2.5);
+    rr(c, 1182, 84, 56, 14, 6); fillStroke(c, '#8a5527', 2.5);
+    rr(c, 1182, 156, 56, 12, 6); fillStroke(c, '#8a5527', 2.5);
+    // room sign
+    pill(c, 560, 64, 200, 30, '#fffaf0');
+    text(c, '✦ THE LARDER ✦', 660, 80, '800 16px ' + SERIF, PLUM);
   }
 
   // ---------- HUD ----------
@@ -787,46 +1072,61 @@
     var quest = S.questFor(s);
     var fs = 19;
     c.font = '800 ' + fs + 'px ' + SANS;
-    while (c.measureText(quest).width > 428 && fs > 13) {
+    while (c.measureText(quest).width > 402 && fs > 13) {
       fs--; c.font = '800 ' + fs + 'px ' + SANS;
     }
-    pill(c, 414, 9, 452, 42, '#fffaf0');
-    text(c, quest, 640, 31, '800 ' + fs + 'px ' + SANS, PLUM);
+    pill(c, 282, 9, 430, 42, '#fffaf0');
+    text(c, quest, 497, 31, '800 ' + fs + 'px ' + SANS, PLUM);
     // timer
-    pill(c, 878, 12, 84, 36, '#33133a');
-    text(c, '⏱ ' + S.fmtTime(s.seconds), 920, 31, '800 17px ' + SANS, '#ffe9c9');
-    // lock pills
-    for (var i = 0; i < 3; i++) {
-      var x = 972 + i * 100;
-      var done = s.locks[i], current = !done && (i === 0 || s.locks[i - 1]);
-      pill(c, x, 12, 92, 36, done ? '#5d9c46' : current ? '#f2a90c' : '#8a7a8f');
-      text(c, (done ? '✓ ' : '🔒 ') + 'LOCK ' + (i + 1), x + 46, 31,
+    pill(c, 722, 12, 84, 36, '#33133a');
+    text(c, '⏱ ' + S.fmtTime(s.seconds), 764, 31, '800 17px ' + SANS, '#ffe9c9');
+    // 4 lock pills (lock 3 is the larder branch — reachable any time)
+    for (var i = 0; i < 4; i++) {
+      var x = 816 + i * 112;
+      var done = s.locks[i];
+      var current = !done && (i === 2 || s.locks.slice(0, i).every(Boolean));
+      pill(c, x, 12, 104, 36, done ? '#5d9c46' : current ? '#f2a90c' : '#8a7a8f');
+      text(c, (done ? '✓ ' : '🔒 ') + 'LOCK ' + (i + 1), x + 52, 31,
         '800 15px ' + SANS, '#fff');
     }
   }
 
-  function slotRect(i) { return { x: 132 + i * 106, y: 426, w: 96, h: 48 }; }
+  function slotRect(i) { return { x: 122 + i * 92, y: 426, w: 84, h: 48 }; }
 
   function drawTray(c, s, ui, t) {
     c.fillStyle = grad(c, 0, 420, 0, 480, [[0, '#4a1e52'], [1, '#33133a']]);
     c.fillRect(0, 420, 1280, 60);
     c.fillStyle = '#e8b64c'; c.fillRect(0, 420, 1280, 3);
     text(c, 'INVENTORY', 64, 440, '800 15px ' + SANS, '#ffe9c9');
-    text(c, 'click an item', 64, 460, '600 12px ' + SANS, '#d9b8e0');
-    for (var i = 0; i < 5; i++) {
+    text(c, 'click 2 to combine', 64, 460, '600 11.5px ' + SANS, '#d9b8e0');
+    for (var i = 0; i < 6; i++) {
       var r = slotRect(i), itemId = s.inventory[i];
       if (itemId) {
-        var glow = itemId === 'loaf' && !s.loafInspected && s.locks[1] && !s.won;
+        var glow = (itemId === 'loaf' && !s.combined && s.locks[1] && !s.won) ||
+                   (itemId === 'honey' && !s.combined && S.has(s, 'loaf') && !s.won);
         if (glow) {
           rr(c, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 14);
           c.fillStyle = 'rgba(255,214,90,' + (0.55 + Math.sin(t * 4) * 0.25) + ')'; c.fill();
         }
         rr(c, r.x, r.y, r.w, r.h, 11); fillStroke(c, '#fffaf0', 2.5);
-        drawItem(c, itemId, r.x + 23, r.y + 24, 17);
-        var label = S.ITEMS.filter(function (it) { return it.id === itemId; })[0].label;
+        if (ui.selectedItem === itemId) {
+          rr(c, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 13);
+          c.lineWidth = 4; c.strokeStyle = '#f2a90c'; c.stroke();
+          pill(c, r.x + 8, r.y - 13, 68, 18, '#f2a90c');
+          text(c, 'COMBINE?', r.x + 42, r.y - 3, '800 10.5px ' + SANS, '#fff');
+        }
+        drawItem(c, itemId, r.x + 20, r.y + 24, 16);
+        if (itemId === 'loaf' && s.combined) { // honey glaze drips
+          c.fillStyle = 'rgba(242,169,12,.85)';
+          ell(c, r.x + 20, r.y + 14, 15, 6); c.fill();
+          ell(c, r.x + 12, r.y + 20, 4, 7); c.fill();
+          ell(c, r.x + 27, r.y + 21, 4, 8); c.fill();
+        }
+        var label = (itemId === 'loaf' && s.combined) ? 'Honey loaf'
+          : S.ITEMS.filter(function (it) { return it.id === itemId; })[0].label;
         var words = label.split(' ');
-        text(c, words[0], r.x + 65, r.y + 16, '800 13.5px ' + SANS, PLUM);
-        text(c, words.slice(1).join(' '), r.x + 65, r.y + 33, '800 13.5px ' + SANS, PLUM);
+        text(c, words[0], r.x + 59, r.y + 16, '800 12.5px ' + SANS, PLUM);
+        text(c, words.slice(1).join(' '), r.x + 59, r.y + 33, '800 12.5px ' + SANS, PLUM);
       } else {
         rr(c, r.x, r.y, r.w, r.h, 11);
         c.fillStyle = 'rgba(255,246,227,.10)'; c.fill();
@@ -835,12 +1135,12 @@
         text(c, 'empty', r.x + r.w / 2, r.y + 25, '600 13px ' + SANS, 'rgba(255,233,201,.6)');
       }
     }
-    text(c, 'Tab / ←→ focus · Enter use · drag dial · H hint · R restart',
-      676, 440, '700 14px ' + SANS, '#ffe9c9', 'left');
+    text(c, 'Tab focus · Enter use · 1–6 tray · H hint · R restart',
+      682, 440, '700 13.5px ' + SANS, '#ffe9c9', 'left');
     var best = ui.best
       ? 'Best: ' + S.fmtTime(ui.best.seconds) + ' · ' + '★'.repeat(ui.best.stars) + '☆'.repeat(3 - ui.best.stars)
-      : 'Par ' + S.fmtTime(S.PAR_SECONDS) + ' · new recipe, temp + code every morning';
-    text(c, best, 676, 462, '600 13.5px ' + SANS, '#d9b8e0', 'left');
+      : '2 rooms · 4 locks · 35 hotspots · new secrets every morning';
+    text(c, best, 682, 462, '600 13px ' + SANS, '#d9b8e0', 'left');
     // paw-print collection (6/6 forgives a paid hint)
     var pawCount = s.paws ? s.paws.length : 0;
     text(c, 'PAWS ' + pawCount + '/6', 1196, 437, '800 13px ' + SANS, '#ffe9c9');
@@ -852,9 +1152,40 @@
 
   // ---------- overlays ----------
   function overlayPanel(c, x, y, w, h, title) {
-    c.fillStyle = 'rgba(51,19,58,.5)'; c.fillRect(0, 0, 1280, 480);
-    rr(c, x, y, w, h, 20); fillStroke(c, grad(c, 0, y, 0, y + h, [[0, '#fffaf0'], [1, '#ffe9c9']]), 4);
-    text(c, title, x + w / 2, y + 34, '800 26px ' + SERIF, PLUM);
+    c.fillStyle = 'rgba(51,19,58,.45)'; c.fillRect(0, 0, 1280, 480);
+    // gingham tablecloth border, scalloped edge, dotted cream centre
+    rr(c, x - 10, y - 10, w + 20, h + 20, 26);
+    c.save(); c.clip();
+    c.fillStyle = '#fff'; c.fillRect(x - 10, y - 10, w + 20, h + 20);
+    c.fillStyle = 'rgba(194,24,71,.5)';
+    for (var gy = y - 10; gy < y + h + 10; gy += 22) c.fillRect(x - 10, gy, w + 20, 11);
+    for (var gx = x - 10; gx < x + w + 10; gx += 22) c.fillRect(gx, y - 10, 11, h + 20);
+    c.restore();
+    rr(c, x - 10, y - 10, w + 20, h + 20, 26);
+    c.lineWidth = 4; c.strokeStyle = OUT; c.stroke();
+    for (var sx = x + 14; sx < x + w - 6; sx += 28) {
+      circ(c, sx, y - 10, 7); fillStroke(c, '#fffaf0', 2);
+      circ(c, sx, y + h + 10, 7); fillStroke(c, '#fffaf0', 2);
+    }
+    rr(c, x, y, w, h, 20); fillStroke(c, grad(c, 0, y, 0, y + h, [[0, '#fffdf6'], [1, '#ffe9c9']]), 3);
+    c.save(); rr(c, x, y, w, h, 20); c.clip();
+    c.fillStyle = 'rgba(232,182,76,.18)';
+    for (var dx = x + 22; dx < x + w; dx += 44)
+      for (var dy = y + 22; dy < y + h; dy += 44) { circ(c, dx, dy, 3.2); c.fill(); }
+    c.restore();
+    rr(c, x + 12, y + 12, w - 24, h - 24, 15);
+    c.setLineDash([8, 6]); c.lineWidth = 2.5; c.strokeStyle = 'rgba(123,45,139,.55)'; c.stroke();
+    c.setLineDash([]);
+    // corner fruit ornaments
+    drawFruit(c, 'plum', x + 30, y + 32, 17);
+    drawFruit(c, 'berry', x + w - 30, y + 32, 17);
+    drawFruit(c, 'lemon', x + 30, y + h - 30, 15);
+    drawFruit(c, 'pear', x + w - 30, y + h - 30, 15);
+    // ribbon title
+    c.font = '800 26px ' + SERIF;
+    var tw = c.measureText(title).width + 64;
+    pill(c, x + w / 2 - tw / 2, y + 14, tw, 42, PLUM);
+    text(c, title, x + w / 2, y + 36, '800 26px ' + SERIF, '#ffe9c9');
     text(c, 'Esc or click outside to close', x + w / 2, y + h - 20, '600 13px ' + SANS, '#a8763e');
   }
 
@@ -875,7 +1206,7 @@
     });
     pill(c, 540, 282, 330, 52, '#ffe9a8');
     text(c, '🌡 bake at ' + S.tempOf(s) + '°', 705, 309, '800 27px ' + SANS, '#7a4413');
-    text(c, '…and mind the crust. I carve my secrets where everyone can see them.',
+    text(c, '…then honey from the larder (LOCK 3) glazes the crust code open.',
       640, 362, 'italic 600 15.5px ' + SERIF, '#a8763e');
   }
 
@@ -912,7 +1243,7 @@
   }
 
   function drawLoafOverlay(c, s) {
-    overlayPanel(c, 330, 62, 620, 356, 'The Golden Loaf');
+    overlayPanel(c, 330, 62, 620, 356, 'The Honey-Glazed Loaf');
     drawMadame(c, 408, 150, 40);
     text(c, '“I carve my secrets', 408, 208, 'italic 700 15px ' + SERIF, '#7a4413');
     text(c, 'where everyone', 408, 230, 'italic 700 15px ' + SERIF, '#7a4413');
@@ -922,6 +1253,14 @@
       text(c, f.toUpperCase(), 872, 162 + i * 62, '800 11px ' + SANS, PLUM);
     });
     drawLoaf(c, 640, 222, 112, true, S.codeOf(s));
+    // honey glaze dripping over the crust
+    c.fillStyle = 'rgba(242,169,12,.8)';
+    ell(c, 640, 152, 82, 20); c.fill();
+    [[578, 176, 26], [626, 184, 36], [672, 178, 30], [706, 168, 20]].forEach(function (d) {
+      ell(c, d[0], d[1], 9, d[2] / 2); c.fill();
+    });
+    drawItem(c, 'honey', 548, 150, 30);
+    drawHexIcon(c, 'bee', 742, 140, 24);
     S.codeOf(s).split('').forEach(function (d, i) {
       var x = 556 + i * 56;
       rr(c, x, 310, 44, 48, 10); fillStroke(c, '#123524', 3);
@@ -945,9 +1284,22 @@
       else c.fillRect(-6, -3.5, 12, 7);
       c.restore();
     }
-    rr(c, 330, 104, 496, 252, 22);
-    c.fillStyle = 'rgba(255,250,240,.96)'; c.fill();
+    rr(c, 320, 94, 516, 272, 26);
+    c.save(); c.clip();
+    c.fillStyle = '#fff'; c.fillRect(320, 94, 516, 272);
+    c.fillStyle = 'rgba(194,24,71,.45)';
+    for (var gy = 94; gy < 366; gy += 22) c.fillRect(320, gy, 516, 11);
+    for (var gx = 320; gx < 836; gx += 22) c.fillRect(gx, 94, 11, 272);
+    c.restore();
+    rr(c, 320, 94, 516, 272, 26);
     c.lineWidth = 4; c.strokeStyle = OUT; c.stroke();
+    rr(c, 330, 104, 496, 252, 22);
+    c.fillStyle = 'rgba(255,250,240,.97)'; c.fill();
+    c.lineWidth = 3; c.strokeStyle = OUT; c.stroke();
+    drawFruit(c, 'plum', 362, 136, 18);
+    drawFruit(c, 'berry', 794, 136, 18);
+    drawHexIcon(c, 'bee', 362, 326, 18);
+    drawHexIcon(c, 'flower', 794, 326, 18);
     text(c, '🎉 YOU ESCAPED!', 578, 146, '800 40px ' + SERIF, PLUM);
     var stars = S.starsFor(s);
     for (var k = 0; k < 3; k++) {
@@ -960,7 +1312,7 @@
     text(c, ui.best ? 'Best: ' + S.fmtTime(ui.best.seconds) + ' · ' +
       '★'.repeat(ui.best.stars) + '☆'.repeat(3 - ui.best.stars) : '',
       578, 270, '600 16px ' + SANS, '#a8763e');
-    text(c, S.recipeNames(s) + '  ✓   ' + S.tempOf(s) + '° loaf  ✓   crust ' + S.codeOf(s) + '  ✓',
+    text(c, 'jars ✓  ' + S.tempOf(s) + '° loaf ✓  honeycomb ✓  crust ' + S.codeOf(s) + ' ✓',
       578, 292, '800 14.5px ' + SANS, '#3e7d2c');
     pill(c, 458, 306, 240, 42, '#5d9c46');
     text(c, '↻ New morning (R)', 578, 328, '800 18px ' + SANS, '#fff');
@@ -969,25 +1321,31 @@
   // ---------- main draw ----------
   function hotspotRect(s, h) {
     if (h.id === 'cat') {
-      var p = S.CAT_SPOTS[s.catSpot];
+      var p = s.view === 'larder' ? S.CAT_LARDER : S.CAT_SPOTS[s.catSpot];
       return { x: p.x - 60, y: p.y - 178, w: 120, h: 178 };
     }
+    if (h.id === 'tray') return { x: 122, y: 426, w: 544, h: 48 };
     return h.rect;
   }
 
   function draw(c, s, ui, t) {
-    drawRoom(c, s, t);
-    drawWindow(c, t, s);
-    drawPoster(c, s);
-    drawShelfCupboard(c, s, t, ui);
-    drawCounter(c, s, t);
-    drawFlour(c, s);
-    drawOven(c, s, t);
-    drawDoor(c, s, t);
-    drawRugSpoon(c, s, t);
+    if (s.view === 'larder') {
+      drawLarder(c, s, t, ui);
+    } else {
+      drawRoom(c, s, t);
+      drawWindow(c, t, s);
+      drawPoster(c, s);
+      drawLarderDoor(c, s, t);
+      drawShelfCupboard(c, s, t, ui);
+      drawCounter(c, s, t);
+      drawFlour(c, s);
+      drawOven(c, s, t);
+      drawDoor(c, s, t);
+      drawRugSpoon(c, s, t);
+    }
     drawPaws(c, s, t);
-    // light pool under Biscuit + the cat
-    var cp = S.CAT_SPOTS[s.catSpot];
+    // light pool under Biscuit + the cat (he follows you between rooms)
+    var cp = s.view === 'larder' ? S.CAT_LARDER : S.CAT_SPOTS[s.catSpot];
     ell(c, cp.x, 414, 84, 13); c.fillStyle = 'rgba(255,220,110,.5)'; c.fill();
     drawCat(c, cp.x, 420, t, s.won);
 
@@ -996,7 +1354,8 @@
 
     // hint pulse
     if (ui.pulseId && t < ui.pulseUntil) {
-      var ph = S.HOTSPOTS.filter(function (h) { return h.id === ui.pulseId; })[0];
+      var ph = ui.pulseId === 'tray' ? { id: 'tray' }
+        : S.HOTSPOTS.filter(function (h) { return h.id === ui.pulseId; })[0];
       if (ph) {
         var pr = hotspotRect(s, ph);
         var k = 1 - (ui.pulseUntil - t) / 2.6;

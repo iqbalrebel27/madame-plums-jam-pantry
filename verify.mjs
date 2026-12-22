@@ -20,31 +20,40 @@ function check(name, ok, detail) {
 }
 
 // ---- Honest counts from code ----
-check('23 hotspots / 5 items / 3 locks / 6 jars / 6 paw prints',
-  S.HOTSPOTS.length === 23 && S.ITEMS.length === 5 && S.JARS.length === 6 && S.PAWS.length === 6,
-  S.HOTSPOTS.length + ' hotspots, ' + S.ITEMS.length + ' items, ' + S.JARS.length + ' jars, ' + S.PAWS.length + ' paws');
-check('hotspot ids unique', new Set(S.HOTSPOTS.map(h => h.id)).size === 23);
-check('every morning is new: 200 sampled mornings, valid + varied recipe/temp/code', (() => {
+check('35 hotspots / 6 items / 4 locks / 2 rooms / 6 jars / 6 hexes / 6 paw prints',
+  S.HOTSPOTS.length === 35 && S.ITEMS.length === 6 && S.JARS.length === 6
+    && S.HEXES.length === 6 && S.PAWS.length === 6 && S.newState().locks.length === 4
+    && S.HOTSPOTS.some(h => h.view === 'larder') && S.HOTSPOTS.some(h => h.view === 'pantry'),
+  S.HOTSPOTS.length + ' hotspots, ' + S.ITEMS.length + ' items, ' + S.JARS.length
+    + ' jars, ' + S.HEXES.length + ' hexes, ' + S.PAWS.length + ' paws');
+check('hotspot ids unique', new Set(S.HOTSPOTS.map(h => h.id)).size === 35);
+check('every morning is new: 200 sampled mornings, valid + varied recipe/temp/hex/code', (() => {
   const seen = new Set(); let ok = true;
   for (let i = 0; i < 200; i++) {
     const m = S.freshMorning();
     ok = ok && m.recipe.length === 3 && new Set(m.recipe).size === 3
       && m.recipe.every(id => S.JARS.some(j => j.id === id))
+      && m.honeyOrder.length === 3 && new Set(m.honeyOrder).size === 3
+      && m.honeyOrder.every(id => S.HEXES.some(h => h.id === id))
       && S.BAKE_TEMPS.includes(m.bakeTemp) && /^[0-9]{4}$/.test(m.doorCode);
-    seen.add(m.recipe.join(',') + '|' + m.bakeTemp + '|' + m.doorCode);
+    seen.add(m.recipe.join(',') + '|' + m.bakeTemp + '|' + m.honeyOrder.join(',') + '|' + m.doorCode);
   }
   return ok && seen.size > 190;
 })());
-check('every jar has a hotspot', S.JARS.every(j => S.HOTSPOTS.some(h => h.id === 'jar-' + j.id)));
-check('quest text follows state', (() => {
+check('every jar + hex has a hotspot',
+  S.JARS.every(j => S.HOTSPOTS.some(h => h.id === 'jar-' + j.id))
+  && S.HEXES.every(hx => S.HOTSPOTS.some(h => h.id === 'hex-' + hx.id)));
+check('quest text follows state (incl. larder + combine stages)', (() => {
   const s = S.newState();
   const q1 = S.questFor(s);
   s.locks[0] = true; const q2 = S.questFor(s);
   s.locks[1] = true; const q3 = S.questFor(s);
-  s.loafInspected = true; const q4 = S.questFor(s);
-  s.codeAccepted = true; const q5 = S.questFor(s);
-  s.won = true; const q6 = S.questFor(s);
-  return [q1, q2, q3, q4, q5, q6].every((q, i, a) => a.indexOf(q) === i);
+  s.locks[2] = true; const q4 = S.questFor(s);
+  s.combined = true; const q5 = S.questFor(s);
+  s.codeAccepted = true; const q6 = S.questFor(s);
+  s.won = true; const q7 = S.questFor(s);
+  return [q1, q2, q3, q4, q5, q6, q7].every((q, i, a) => a.indexOf(q) === i)
+    && q3.includes('Larder') && q4.includes('COMBINE');
 })());
 check('stars: clean=3, hint=2, hint+mistakes=1, 6 paws forgive the hint', (() => {
   const s = S.newState(); s.seconds = 120;
@@ -58,19 +67,33 @@ check('stars: clean=3, hint=2, hint+mistakes=1, 6 paws forgive the hint', (() =>
 {
   const s = S.newState();
   s.recipe = ['fig', 'lemon', 'pear']; s.bakeTemp = 200; s.doorCode = '8316';
+  s.honeyOrder = ['moon', 'bee', 'sun'];
+  // Branch first: larder + LOCK 3 before LOCK 1/2 (non-linear).
+  P.act(s, 'larder-door');
+  check('larder branch opens before LOCK 1', s.view === 'larder' && !s.locks[0]);
+  P.act(s, 'hex-flower');
+  check('wrong hex = mistake + reset', s.mistakes === 1 && s.hexProgress === 0);
+  P.act(s, 'chalkboard'); P.act(s, 'cheese'); P.act(s, 'barrel'); P.act(s, 'lantern');
+  check('chalkboard/cheese/barrel/lantern respond, lantern lit', s.lanternLit === true);
+  P.act(s, 'paw-crate');
+  for (const hx of s.honeyOrder) P.act(s, 'hex-' + hx);
+  check('LOCK 3 opens first: honey jar, still no mitt/loaf',
+    s.locks[2] && S.has(s, 'honey') && !s.locks[0] && !s.locks[1]);
+  P.act(s, 'back');
+  check('back to pantry', s.view === 'pantry');
   P.act(s, 'jar-plum');
-  check('wrong jar = mistake + reset', s.mistakes === 1 && s.jarProgress === 0);
+  check('wrong jar = mistake + reset', s.mistakes === 2 && s.jarProgress === 0);
   P.act(s, 'rug'); P.act(s, 'flour');
   check('spoon + treat found', S.has(s, 'spoon') && S.has(s, 'treat'));
   P.act(s, 'cat');
   check('treat traded to Biscuit', !S.has(s, 'treat'));
   P.act(s, 'paw-rug'); P.act(s, 'paw-rug'); P.act(s, 'window'); P.act(s, 'teapot');
-  check('paw collected once, window opens, tea forgives the mistake',
-    s.paws.length === 1 && s.windowOpen === true && s.mistakes === 0 && s.teaDrunk === true);
+  check('paws collected once per room, window opens, tea forgives one mistake',
+    s.paws.length === 2 && s.windowOpen === true && s.mistakes === 1 && s.teaDrunk === true);
   P.act(s, 'jar-fig'); P.act(s, 'jar-lemon');
   const ev = P.act(s, 'jar-pear');
-  check('LOCK 1 opens: mitt + brass key, cat moves',
-    s.locks[0] && S.has(s, 'mitt') && S.has(s, 'key') && s.catSpot === 1 && !!ev.msg);
+  check('LOCK 1 opens: mitt + brass key',
+    s.locks[0] && S.has(s, 'mitt') && S.has(s, 'key') && !!ev.msg);
   P.act(s, 'oven');
   check('oven at 0° does not bake', !s.locks[1]);
   P.setDial(s, 120, false);
@@ -78,16 +101,23 @@ check('stars: clean=3, hint=2, hint+mistakes=1, 6 paws forgive the hint', (() =>
   for (let i = 0; i < 4; i++) P.act(s, 'dial', { dir: 1 });
   check('dial clicks from 120 to the card 200', s.dial === 200, String(s.dial));
   P.act(s, 'oven');
-  check('LOCK 2 opens: golden loaf, cat moves', s.locks[1] && S.has(s, 'loaf') && s.catSpot === 2);
-  const loafEv = P.item(s, 'loaf');
-  check('loaf inspection reveals crust code', s.loafInspected && loafEv.overlay === 'loaf');
+  check('LOCK 2 opens: golden loaf', s.locks[1] && S.has(s, 'loaf'));
+  const blankEv = P.item(s, 'loaf');
+  check('uncombined loaf crust is blank (no code yet)',
+    !s.loafInspected && !blankEv.overlay && !!blankEv.msg);
+  const badEv = P.combine(s, 'spoon', 'loaf');
+  check('spoon+loaf does not combine into code', !s.combined && !!badEv.msg);
+  const combEv = P.combine(s, 'honey', 'loaf');
+  check('COMBINE honey+loaf: glazed, honey consumed, code overlay',
+    s.combined && s.loafInspected && !S.has(s, 'honey') && combEv.overlay === 'loaf');
   let buf = '';
   for (const d of '1234') buf = P.keypadDigit(s, buf, d).buf;
-  check('wrong code clears + mistake', buf === '' && !s.codeAccepted && s.mistakes === 1);
+  check('wrong code clears + mistake', buf === '' && !s.codeAccepted && s.mistakes === 2);
   for (const d of s.doorCode) buf = P.keypadDigit(s, buf, d).buf;
   check('crust code accepted', s.codeAccepted);
   P.act(s, 'door');
-  check('LOCK 3: door opens, won, cat in doorway', s.locks[2] && s.won && s.catSpot === 3);
+  check('LOCK 4: door opens, won, cat in doorway',
+    s.locks[3] && s.locks.every(Boolean) && s.won && s.catSpot === 4);
 }
 
 // ---- Headless browser: real input, 0 console errors, screenshots ----
@@ -143,6 +173,24 @@ if (executablePath && puppeteer) {
   await page.goto(url + '?fresh=1', { waitUntil: 'load' });
   await new Promise(r => setTimeout(r, 400));
   let st0 = await state();
+  // Branch first (non-linear): larder LOCK 3 before LOCK 1/2, real clicks.
+  let c0 = await center('larder-door'); await clickCanvas(c0.x, c0.y);
+  let stB = await state();
+  check('browser: larder door opens second room', stB.view === 'larder' && !stB.locks[0]);
+  const wrongHex = ['bee','flower','clover','sun','berry','moon'].find(hx => hx !== st0.honeyOrder[0]);
+  c0 = await center('hex-' + wrongHex); await clickCanvas(c0.x, c0.y);
+  c0 = await center('paw-crate'); await clickCanvas(c0.x, c0.y);
+  c0 = await center('chalkboard'); await clickCanvas(c0.x, c0.y);
+  for (const hx of st0.honeyOrder) {
+    c0 = await center('hex-' + hx); await clickCanvas(c0.x, c0.y);
+  }
+  stB = await state();
+  check('browser: LOCK 3 honeycomb via real hex clicks (order ' + st0.honeyOrder.join('>') + ')',
+    stB.locks[2] && stB.inventory.includes('honey') && !stB.locks[0] && !stB.locks[1],
+    'inventory=' + stB.inventory.join(','));
+  c0 = await center('back'); await clickCanvas(c0.x, c0.y);
+  stB = await state();
+  check('browser: back door returns to pantry', stB.view === 'pantry');
   const wrongJar = ['plum','apricot','berry','lemon','fig','pear'].find(j => j !== st0.recipe[0]);
   let c = await center('jar-' + wrongJar); await clickCanvas(c.x, c.y);
   c = await center('paw-rug'); await clickCanvas(c.x, c.y);
@@ -154,9 +202,9 @@ if (executablePath && puppeteer) {
     c = await center('jar-' + j); await clickCanvas(c.x, c.y);
   }
   let st = await state();
-  check('browser: LOCK 1 via real jar clicks (recipe ' + st0.recipe.join('>') + '), paw + tea worked',
+  check('browser: LOCK 1 via real jar clicks (recipe ' + st0.recipe.join('>') + '), paws + tea worked',
     st.locks[0] && st.inventory.includes('mitt') && st.inventory.includes('key')
-    && st.mistakes === 0 && st.paws.length === 1 && st.teaDrunk === true,
+    && st.mistakes === 1 && st.paws.length === 2 && st.teaDrunk === true,
     'inventory=' + st.inventory.join(','));
   // Drag the dial to 120, then click-step to the card temperature.
   {
@@ -184,10 +232,17 @@ if (executablePath && puppeteer) {
   st = await state();
   check('browser: LOCK 2 via oven click', st.locks[1] && st.inventory.includes('loaf'));
   const loafSlot = await page.evaluate(() => window.__MP.slotCenter('loaf'));
-  await clickCanvas(loafSlot.x, loafSlot.y);
+  await clickCanvas(loafSlot.x, loafSlot.y);          // select loaf (blank crust)
+  st = await state();
+  const sel1 = await page.evaluate(() => window.__MP.ui().selectedItem);
+  check('browser: loaf click selects it, crust still blank',
+    sel1 === 'loaf' && !st.combined && !st.loafInspected);
+  const honeySlot = await page.evaluate(() => window.__MP.slotCenter('honey'));
+  await clickCanvas(honeySlot.x, honeySlot.y);        // combine loaf + honey
   st = await state();
   const overlay1 = await page.evaluate(() => window.__MP.ui().overlay);
-  check('browser: loaf click opens crust overlay', st.loafInspected && overlay1 === 'loaf');
+  check('browser: COMBINE tray clicks glaze loaf, code overlay opens',
+    st.combined && st.loafInspected && !st.inventory.includes('honey') && overlay1 === 'loaf');
   await page.keyboard.press('Escape');
   c = await center('keypad'); await clickCanvas(c.x, c.y);
   const overlay2 = await page.evaluate(() => window.__MP.ui().overlay);
@@ -198,7 +253,8 @@ if (executablePath && puppeteer) {
   check('browser: typed code accepted', st.codeAccepted === true);
   await clickCanvas(1060, 120);                                   // door (above cat)
   st = await state();
-  check('browser: LOCK 3 door click wins', st.won === true && st.locks[2] === true);
+  check('browser: LOCK 4 door click wins, all 4 locks open',
+    st.won === true && st.locks.length === 4 && st.locks.every(Boolean));
 
   // Keyboard play on a fresh page
   await page.goto(url + '?fresh=1', { waitUntil: 'load' });
@@ -222,10 +278,15 @@ if (executablePath && puppeteer) {
   st = await state();
   check('keyboard: arrows+Enter taps first recipe jar (' + st.recipe[0] + ')', st.jarProgress === 1);
 
+  const counts = await page.evaluate(() => window.__MP.counts);
+  check('browser counts honest: 35 hotspots / 6 items / 4 locks / 2 rooms / 6 hexes / 6 paws',
+    counts.hotspots === 35 && counts.items === 6 && counts.locks === 4
+    && counts.rooms === 2 && counts.hexes === 6 && counts.paws === 6,
+    JSON.stringify(counts));
   check('0 console errors', errors.length === 0, errors.join(' | ') || 'clean');
 
   // Regenerate the 4 judge screenshots from the real render.
-  const names = ['1-cover.jpg', '2-keypad.jpg', '3-loaf.jpg', '4-escape.jpg'];
+  const names = ['1-cover.jpg', '2-larder.jpg', '3-loaf.jpg', '4-escape.jpg'];
   for (let n = 1; n <= 4; n++) {
     await page.goto(url + '?shot=' + n, { waitUntil: 'load' });
     await new Promise(r => setTimeout(r, 450));
